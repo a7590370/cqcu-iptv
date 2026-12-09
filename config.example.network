@@ -1,0 +1,49 @@
+# 示例：ITV 独立 PPPoE 拨号 + VLAN + 桥接配置
+# 这是模板，所有 <...> 占位符必须换成你运营商给你的真实值。
+# 追加到 /etc/config/network 末尾（不要整体覆盖你的 network 文件）。
+#
+# 本项目不写死任何账号密码 / MAC / VLAN ID——它们属于你的账号和线路，
+# 必须你自己填写。
+
+# 1) ITV PPPoE 接口（独立拨号，defaultroute=0 避免抢宽带默认路由）
+config interface 'iptv'
+	option proto 'pppoe'
+	option username '<你的ITV账号>'
+	option password '<你的ITV密码>'
+	option device 'ct-iptv-svc'
+	option ipv6 '0'
+	option defaultroute '0'
+	option peerdns '0'
+	option force_igmp_version '2'
+
+# 2) ITV 业务 VLAN（PPPoE 用）
+#    device 段名用 luci_iptv_service_vlan，与插件默认 svc_netdev 一致
+config device 'luci_iptv_service_vlan'
+	option name 'ct-iptv-svc'
+	option type '8021q'
+	option ifname 'pon0'              # 换成你的物理 WAN 设备
+	option vid '<业务VLAN ID>'
+	option macaddr '<机顶盒MAC>'      # 关键：BRAS 按 MAC 绑定 ITV 会话
+
+# 3) ITV 组播 VLAN
+config device 'luci_iptv_multicast_vlan'
+	option name 'ct-iptv-mc'
+	option type '8021q'
+	option ifname 'pon0'
+	option vid '<组播VLAN ID>'
+
+# 4) ITV 桥：router 模式下插件把 svc 移出桥（PPPoE 独占）；
+#    stb 模式下插件自动把 svc 加回桥
+config device 'luci_iptv_bridge'
+	option name 'br-iptv'
+	option type 'bridge'
+	option igmp_snooping '0'
+	list ports 'lan2'                 # 换成你接机顶盒的 LAN 口
+	list ports 'ct-iptv-mc'
+
+# 说明：
+# - 上面的 device 段名（luci_iptv_service_vlan / luci_iptv_bridge）要与
+#   /etc/config/cqitv 里的 svc_netdev / bridge_netdev 一致；若你改名了，
+#   同步修改插件配置这两项即可。
+# - 接口上的设备名（name = ct-iptv-svc / ct-iptv-mc / br-iptv）要与插件
+#   的 svc_iface / mc_iface / bridge 一致。
