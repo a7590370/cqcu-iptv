@@ -60,7 +60,14 @@ cp "$BASE/../files/etc/hotplug.d/iface/99-cqitv" /etc/hotplug.d/iface/99-cqitv
 cp "$BASE/../files/usr/bin/cqitv-mode" /usr/bin/cqitv-mode 2>/dev/null
 cp "$BASE/../files/usr/lib/lua/luci/controller/cqitv.lua" /usr/lib/lua/luci/controller/cqitv.lua
 cp "$BASE/../files/usr/lib/lua/luci/model/cbi/cqitv.lua" /usr/lib/lua/luci/model/cbi/cqitv.lua
-cp "$BASE/../files/www/cqitv.m3u" /usr/share/cqitv/cqitv.m3u
+# Only install the placeholder playlist on a fresh install. Never overwrite an
+# existing channel list — that would destroy the user's real 200+ channel table
+# on reinstall/firmware upgrade (a past bug). Keep theirs if present.
+if [ -f /usr/share/cqitv/cqitv.m3u ]; then
+	echo "Kept existing playlist /usr/share/cqitv/cqitv.m3u (not overwritten)"
+else
+	cp "$BASE/../files/www/cqitv.m3u" /usr/share/cqitv/cqitv.m3u
+fi
 
 # --- keep /etc/iptv.nft across firmware upgrades (firewall bridge rules) ---
 if [ -f /etc/iptv.nft ]; then
