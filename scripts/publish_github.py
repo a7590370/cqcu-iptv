@@ -2,7 +2,7 @@
 """One-shot publisher: create GitHub repo, push code, upload IPK as release.
 
 Usage (token is read from env, never stored in the repo):
-    GITHUB_TOKEN=ghp_xxxx python scripts/publish_github.py
+    GITHUB_TOKEN=<your-token> python scripts/publish_github.py
 
 Requires only Python 3 standard library + git on PATH.
 """
