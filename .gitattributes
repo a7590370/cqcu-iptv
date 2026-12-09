@@ -1,0 +1,9 @@
+# 所有文本文件在仓库里统一存 LF；shell 脚本带 CRLF 在 OpenWrt 上无法执行
+* text=auto eol=lf
+
+# 明确声明脚本/配置为 LF（在 Windows checkout 也不转换）
+*.sh    text eol=lf
+files/etc/init.d/cqitv text eol=lf
+files/etc/hotplug.d/iface/* text eol=lf
+files/usr/bin/* text eol=lf
+Makefile text eol=lf
