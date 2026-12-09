@@ -1,0 +1,23 @@
+config cqitv 'main'
+	option enabled '1'
+	option mode 'router'
+	option listen '0.0.0.0'
+	option port '4022'
+	option iface 'pppoe-iptv'
+	option iptv_interface 'iptv'
+	option clients '10'
+	option igmp_version '2'
+	option playlist '1'
+
+	# ---- 拓扑参数：按你的实际网络修改 ----
+	# 机顶盒 MAC：路由器代拨 ITV 时需要克隆它（BRAS 按 MAC 绑定会话）。
+	# 留空时会尝试沿用 network.<svc_netdev>.macaddr；两处都空则拨号可能失败。
+	option stb_mac ''
+	# ITV VLAN 子接口（PPPoE 拨号口）/ 组播 VLAN 子接口 / ITV 桥 / 接机顶盒的 LAN 口
+	option svc_iface 'ct-iptv-svc'
+	option mc_iface 'ct-iptv-mc'
+	option bridge 'br-iptv'
+	option stb_port 'lan2'
+	# /etc/config/network 里对应的设备段名（插件会改写它们的 ports/macaddr）
+	option svc_netdev 'luci_iptv_service_vlan'
+	option bridge_netdev 'luci_iptv_bridge'
