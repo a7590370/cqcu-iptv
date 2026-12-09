@@ -1,0 +1,104 @@
+#!/bin/sh
+# cqitv offline installer (no-opkg / no-internet OpenWrt).
+# Usage:
+#   sh install.sh            fresh install: install files + print setup hints
+#   sh install.sh --update   in-place update: only refresh files, keep config
+#
+# NOTE: This installer deliberately does NOT contain any PPPoE username,
+# password, MAC address or VLAN IDs. Those are operator/account specific —
+# configure your ITV dial-up in /etc/config/network yourself (see README).
+
+BASE=$(cd "$(dirname "$0")" && pwd)
+MODE=full
+[ "$1" = "--update" ] && MODE=update
+
+echo "=== cqitv installer (mode: $MODE) ==="
+
+if [ ! -f "$BASE/udpxy" ]; then
+	echo "ERROR: udpxy binary not found next to this script ($BASE/udpxy)."
+	echo "       Put a udpxy binary built for your router's arch here, or"
+	echo "       'opkg install udpxy' and skip the binary copy below."
+else
+	/etc/init.d/cqitv stop 2>/dev/null || true
+	killall udpxy 2>/dev/null || true
+	sleep 1
+	mkdir -p /usr/bin /usr/sbin
+	cp "$BASE/udpxy" /usr/bin/udpxy
+	chmod +x /usr/bin/udpxy
+	if [ -x /usr/sbin/udpxy ]; then
+		cp "$BASE/udpxy" /usr/sbin/udpxy
+		chmod +x /usr/sbin/udpxy
+	fi
+fi
+
+# --- plugin files ---
+mkdir -p /etc/config /etc/init.d /etc/hotplug.d/iface /usr/share/cqitv /www /usr/bin
+mkdir -p /usr/lib/lua/luci/controller /usr/lib/lua/luci/model/cbi
+[ -f /etc/config/cqitv ] || cp "$BASE/../files/etc/config/cqitv" /etc/config/cqitv
+
+# Config completeness: LuCI saves may drop options that aren't declared in CBI.
+uci -q get cqitv.main.enabled         >/dev/null 2>&1 || uci set cqitv.main.enabled='1'
+uci -q get cqitv.main.mode            >/dev/null 2>&1 || uci set cqitv.main.mode='router'
+uci -q get cqitv.main.port            >/dev/null 2>&1 || uci set cqitv.main.port='4022'
+uci -q get cqitv.main.listen          >/dev/null 2>&1 || uci set cqitv.main.listen='0.0.0.0'
+uci -q get cqitv.main.iface           >/dev/null 2>&1 || uci set cqitv.main.iface='pppoe-iptv'
+uci -q get cqitv.main.iptv_interface  >/dev/null 2>&1 || uci set cqitv.main.iptv_interface='iptv'
+uci -q get cqitv.main.clients         >/dev/null 2>&1 || uci set cqitv.main.clients='10'
+uci -q get cqitv.main.igmp_version    >/dev/null 2>&1 || uci set cqitv.main.igmp_version='2'
+uci -q get cqitv.main.playlist        >/dev/null 2>&1 || uci set cqitv.main.playlist='1'
+uci -q get cqitv.main.stb_mac         >/dev/null 2>&1 || uci set cqitv.main.stb_mac=''
+uci -q get cqitv.main.svc_iface       >/dev/null 2>&1 || uci set cqitv.main.svc_iface='ct-iptv-svc'
+uci -q get cqitv.main.mc_iface        >/dev/null 2>&1 || uci set cqitv.main.mc_iface='ct-iptv-mc'
+uci -q get cqitv.main.bridge          >/dev/null 2>&1 || uci set cqitv.main.bridge='br-iptv'
+uci -q get cqitv.main.stb_port        >/dev/null 2>&1 || uci set cqitv.main.stb_port='lan2'
+uci -q get cqitv.main.svc_netdev      >/dev/null 2>&1 || uci set cqitv.main.svc_netdev='luci_iptv_service_vlan'
+uci -q get cqitv.main.bridge_netdev   >/dev/null 2>&1 || uci set cqitv.main.bridge_netdev='luci_iptv_bridge'
+uci commit cqitv
+
+cp "$BASE/../files/etc/init.d/cqitv" /etc/init.d/cqitv
+cp "$BASE/../files/etc/hotplug.d/iface/99-cqitv" /etc/hotplug.d/iface/99-cqitv
+cp "$BASE/../files/usr/bin/cqitv-mode" /usr/bin/cqitv-mode 2>/dev/null
+cp "$BASE/../files/usr/lib/lua/luci/controller/cqitv.lua" /usr/lib/lua/luci/controller/cqitv.lua
+cp "$BASE/../files/usr/lib/lua/luci/model/cbi/cqitv.lua" /usr/lib/lua/luci/model/cbi/cqitv.lua
+cp "$BASE/../files/www/cqitv.m3u" /usr/share/cqitv/cqitv.m3u
+
+# --- keep /etc/iptv.nft across firmware upgrades (firewall bridge rules) ---
+if [ -f /etc/iptv.nft ]; then
+	grep -q "^/etc/iptv.nft$" /etc/sysupgrade.conf 2>/dev/null || {
+		echo "/etc/iptv.nft" >> /etc/sysupgrade.conf
+		echo "Added /etc/iptv.nft to sysupgrade.conf"
+	}
+fi
+
+# --- enable + start ---
+chmod +x /etc/init.d/cqitv /etc/hotplug.d/iface/99-cqitv /usr/bin/cqitv-mode
+/etc/init.d/cqitv enable
+/etc/init.d/cqitv restart
+sleep 3
+
+# --- watchdog cron: reconcile runtime drift every 5 minutes ---
+CRON_FILE=/etc/crontabs/root
+touch "$CRON_FILE"
+if ! grep -q "cqitv-mode watchdog" "$CRON_FILE" 2>/dev/null; then
+	echo "*/5 * * * * /usr/bin/cqitv-mode watchdog >/dev/null 2>&1" >> "$CRON_FILE"
+	echo "Added watchdog cron (every 5 minutes)"
+fi
+grep -q "^/etc/crontabs/" /etc/sysupgrade.conf 2>/dev/null || \
+	echo "/etc/crontabs/" >> /etc/sysupgrade.conf
+/etc/init.d/cron restart 2>/dev/null
+
+# --- clear LuCI cache ---
+rm -rf /tmp/luci-* /tmp/luci-modulecache 2>/dev/null
+/etc/init.d/uhttpd restart 2>/dev/null
+
+echo "=== Installed ==="
+echo "1) udpxy: $(command -v udpxy)"
+ps w | grep '[u]dpxy' | head -3
+echo "2) status: /usr/bin/cqitv-mode status"
+echo "3) LuCI:   Services -> ITV"
+echo ""
+echo "IMPORTANT: before first use, configure your ITV PPPoE dial-up in"
+echo "  /etc/config/network  (username/password/VLAN/MAC are NOT shipped here),"
+echo "  then set stb_mac and topology options in LuCI if they differ."
+echo "Verify with:  curl -s -o /dev/null -w '%{http_code} %{size_download}\\n' \\
+  http://127.0.0.1:4022/udp/<YOUR-MULTICAST-IP>:7980"
