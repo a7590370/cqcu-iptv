@@ -1,0 +1,193 @@
+#!/bin/sh /etc/rc.common
+# ITV multicast-to-HTTP helper: force IGMPv2 + udpxy on the ITV PPPoE link.
+# Chongqing Unicom deployment; topology names are configurable in /etc/config/cqitv.
+
+# hotplug/procd may start us without /usr/sbin and /sbin in PATH (brctl lives
+# there); make the PATH explicit so every call context behaves the same.
+export PATH="/usr/sbin:/usr/bin:/sbin:/bin:$PATH"
+
+START=95
+STOP=10
+
+cq_get() {
+	uci -q get "cqitv.main.$1" 2>/dev/null
+}
+
+# ---- topology helpers: every operator-specific name comes from UCI ----
+svc_iface()   { r="$(cq_get svc_iface)";     [ -n "$r" ] || r=ct-iptv-svc;   echo "$r"; }
+mc_iface()    { r="$(cq_get mc_iface)";      [ -n "$r" ] || r=ct-iptv-mc;    echo "$r"; }
+stb_port()    { r="$(cq_get stb_port)";      [ -n "$r" ] || r=lan2;          echo "$r"; }
+bridge_name() { r="$(cq_get bridge)";        [ -n "$r" ] || r=br-iptv;       echo "$r"; }
+svc_netdev()  { r="$(cq_get svc_netdev)";    [ -n "$r" ] || r=luci_iptv_service_vlan; echo "$r"; }
+br_netdev()   { r="$(cq_get bridge_netdev)"; [ -n "$r" ] || r=luci_iptv_bridge;       echo "$r"; }
+
+# STB MAC to clone when the router dials ITV. Resolved in order:
+#   1) cqitv.main.stb_mac (user-configured)
+#   2) the current macaddr already on the svc VLAN device (self-healing default)
+stb_mac() {
+	local m
+	m="$(cq_get stb_mac)"
+	[ -n "$m" ] && { echo "$m"; return; }
+	uci -q get "network.$(svc_netdev).macaddr" 2>/dev/null
+}
+
+# MAC a bridge port must use: the bridge's own MAC, never the STB MAC
+# (local-address collision makes the bridge swallow PADO replies).
+bridge_mac() {
+	ip link show "$(bridge_name)" 2>/dev/null | awk '/link\/ether/ {print $2}'
+}
+
+set_bridge_ports_stb() {
+	uci -q delete "network.$(br_netdev).ports"
+	uci add_list "network.$(br_netdev).ports=$(stb_port)"
+	uci add_list "network.$(br_netdev).ports=$(svc_iface)"
+	uci add_list "network.$(br_netdev).ports=$(mc_iface)"
+	uci -q commit network
+}
+
+set_bridge_ports_router() {
+	uci -q delete "network.$(br_netdev).ports"
+	uci add_list "network.$(br_netdev).ports=$(stb_port)"
+	uci add_list "network.$(br_netdev).ports=$(mc_iface)"
+	uci -q commit network
+}
+
+cq_start() {
+	local en
+	en="$(cq_get enabled)"
+	[ -n "$en" ] || en="1"
+	if [ "$en" != "1" ]; then
+		logger -t cqitv "service disabled in config, skip start"
+		return 0
+	fi
+
+	local netif mode
+	netif="$(cq_get iptv_interface)"
+	[ -n "$netif" ] || netif=iptv
+
+	# STB-direct mode: the ITV PPPoE session belongs to the set-top box.
+	# Keep the dial down, put svc back into the bridge, skip udpxy.
+	mode="$(cq_get mode)"
+	[ -n "$mode" ] || mode=router
+	if [ "$mode" = "stb" ]; then
+		ifdown "$netif" 2>/dev/null
+		sleep 1
+		set_bridge_ports_stb
+		ifup "$(cq_get bridge_netdev)" 2>/dev/null || ifup luci_iptv 2>/dev/null
+		sleep 2
+		ip link show "$(svc_iface)" 2>/dev/null | grep -q master || \
+			ip link set "$(svc_iface)" master "$(bridge_name)" 2>/dev/null
+		# As a bridge port svc must NOT carry the STB MAC.
+		local brmac clone cur
+		brmac="$(bridge_mac)"
+		clone="$(stb_mac)"
+		cur="$(cat "/sys/class/net/$(svc_iface)/address" 2>/dev/null)"
+		if [ -n "$brmac" ] && [ -n "$clone" ] && [ "$cur" = "$clone" ]; then
+			ip link set dev "$(svc_iface)" address "$brmac" 2>/dev/null
+			uci -q set "network.$(svc_netdev).macaddr=$brmac"
+			uci -q commit network
+			logger -t cqitv "stb mode: svc MAC reverted to bridge MAC (avoid STB MAC collision)"
+		fi
+		logger -t cqitv "mode=stb: udpxy off, $(svc_iface) in bridge (run 'cqitv-mode router' to switch back)"
+		return 0
+	fi
+
+	local port listen iface clients igmp_ver
+	port="$(cq_get port)"
+	listen="$(cq_get listen)"
+	iface="$(cq_get iface)"
+	clients="$(cq_get clients)"
+	igmp_ver="$(cq_get igmp_version)"
+
+	# Safety net: a bridged svc swallows PADO replies (pppd cannot see them).
+	# Ensure the PPPoE device is out of the bridge and repair the UCI port
+	# list too (netifd re-applies UCI on any reload).
+	set_bridge_ports_router
+	if ip link show "$(svc_iface)" 2>/dev/null | grep -q master; then
+		brctl delif "$(bridge_name)" "$(svc_iface)" 2>/dev/null
+		logger -t cqitv "removed $(svc_iface) from $(bridge_name) for PPPoE dialing"
+	fi
+	# BRAS binds the ITV session to the STB MAC: make sure the clone is on svc.
+	local clone cur
+	clone="$(stb_mac)"
+	cur="$(cat "/sys/class/net/$(svc_iface)/address" 2>/dev/null)"
+	if [ -n "$clone" ] && [ -n "$cur" ] && [ "$cur" != "$clone" ]; then
+		ip link set dev "$(svc_iface)" address "$clone" 2>/dev/null
+		uci -q set "network.$(svc_netdev).macaddr=$clone"
+		uci -q commit network
+		logger -t cqitv "router mode: svc MAC restored to cloned STB MAC"
+	fi
+
+	[ -n "$port" ] || port=4022
+	[ -n "$listen" ] || listen=0.0.0.0
+	[ -n "$iface" ] || iface=pppoe-iptv
+	[ -n "$clients" ] || clients=10
+	[ -n "$igmp_ver" ] || igmp_ver=2
+
+	# Wait for the PPPoE interface to exist (hotplug also retries this).
+	local i=0
+	while [ ! -d "/proc/sys/net/ipv4/conf/$iface" ] && [ "$i" -lt 30 ]; do
+		sleep 1
+		i=$((i + 1))
+	done
+	[ -d "/proc/sys/net/ipv4/conf/$iface" ] || {
+		logger -t cqitv "interface $iface not ready, abort"
+		return 1
+	}
+
+	# Operator switches ignore IGMPv3; force v2 on the ITV interface only.
+	echo "$igmp_ver" > "/proc/sys/net/ipv4/conf/$iface/force_igmp_version" 2>/dev/null
+	if [ -n "$netif" ]; then
+		[ "$(uci -q get "network.$netif.force_igmp_version")" != "$igmp_ver" ] && {
+			uci -q set "network.$netif.force_igmp_version=$igmp_ver"
+			uci -q commit network
+		}
+	fi
+
+	# Some PPPoE links come up without the MULTICAST flag.
+	ip link set "$iface" multicast on 2>/dev/null
+
+	# Allow IGMP and multicast UDP to the router itself (idempotent).
+	iptables -C INPUT -p igmp -j ACCEPT 2>/dev/null || iptables -I INPUT -p igmp -j ACCEPT
+	iptables -C INPUT -d 224.0.0.0/4 -j ACCEPT 2>/dev/null || iptables -I INPUT -d 224.0.0.0/4 -j ACCEPT
+
+	# Publish or hide the channel list at /www/cqitv.m3u
+	mkdir -p /usr/share/cqitv /www
+	if [ "$(cq_get playlist)" = "1" ]; then
+		[ -f /usr/share/cqitv/cqitv.m3u ] && cp /usr/share/cqitv/cqitv.m3u /www/cqitv.m3u
+	else
+		rm -f /www/cqitv.m3u
+	fi
+
+	local udpxy_bin
+	udpxy_bin="$(command -v udpxy)"
+	[ -n "$udpxy_bin" ] || udpxy_bin=/usr/sbin/udpxy
+
+	killall udpxy 2>/dev/null
+	sleep 1
+	"$udpxy_bin" -a "$listen" -p "$port" -m "$iface" -c "$clients" -l /tmp/cqitv-udpxy.log
+	logger -t cqitv "udpxy started: $listen:$port iface=$iface igmpv=$igmp_ver clients=$clients"
+}
+
+cq_stop() {
+	killall udpxy 2>/dev/null
+	logger -t cqitv "udpxy stopped"
+}
+
+start() { cq_start; }
+stop()  { cq_stop; }
+restart() { cq_stop; sleep 1; cq_start; }
+
+# One-click: re-dial the ITV PPPoE interface, then restart udpxy.
+restartitv() {
+	local netif
+	netif="$(cq_get iptv_interface)"
+	[ -n "$netif" ] || netif=iptv
+	logger -t cqitv "restarting ITV interface $netif"
+	ifdown "$netif" 2>/dev/null
+	sleep 2
+	ifup "$netif" 2>/dev/null
+	sleep 15
+	cq_start
+	logger -t cqitv "ITV interface $netif restarted"
+}
