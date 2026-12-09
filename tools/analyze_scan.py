@@ -13,7 +13,18 @@ import re
 import sys
 from pathlib import Path
 
-IP_RE = re.compile(r'\b(\d{1,3}(?:\.\d{1,3}){3})\b')
+# 只匹配组播地址（224.x–239.x），避免误抓 m3u8 URL 里的光猫 LAN IP
+# 兼容两种写法：裸地址 225.0.4.74 / udpxy 形式 225.0.4.74:7980
+MC_RE = re.compile(r'\b((?:22[4-9]|23[0-9])\.\d{1,3}\.\d{1,3}\.\d{1,3})(?::(\d+))?')
+
+
+def extract_mcast(text):
+    """从任意文本行提取组播地址，统一成 'ip:port'（无端口则只返回 ip）。"""
+    m = MC_RE.search(text)
+    if not m:
+        return None
+    ip, port = m.group(1), m.group(2)
+    return f'{ip}:{port}' if port else ip
 
 
 def main():
@@ -34,21 +45,26 @@ def main():
     live = {}
     for line in result.read_text(encoding='utf-8', errors='replace').splitlines():
         parts = line.strip().split()
-        if len(parts) >= 2 and IP_RE.match(parts[0]):
-            try:
-                size = int(parts[1])
-            except ValueError:
-                continue
-            if size > args.min_bytes:
-                live[parts[0]] = size
+        if len(parts) < 2:
+            continue
+        addr = extract_mcast(parts[0])
+        if not addr:
+            continue
+        try:
+            size = int(parts[1])
+        except ValueError:
+            continue
+        if size > args.min_bytes:
+            live[addr] = size
 
     have = set()
     for line in playlist.read_text(encoding='utf-8-sig', errors='replace').splitlines():
-        m = IP_RE.search(line)
-        if m:
-            have.add(m.group(1))
+        addr = extract_mcast(line)
+        if addr:
+            have.add(addr)
 
-    def sortkey(ip):
+    def sortkey(addr):
+        ip = addr.split(':')[0]
         try:
             return tuple(int(x) for x in ip.split('.'))
         except ValueError:
