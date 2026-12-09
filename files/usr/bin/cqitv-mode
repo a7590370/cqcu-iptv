@@ -1,0 +1,185 @@
+#!/bin/sh
+# ITV runtime mode switch: STB-direct vs router(udpxy) — the two share one
+# ITV PPPoE session, so only one may dial at a time.
+# LuCI/uhttpd may call this without /usr/sbin and /sbin in PATH (ip/brctl
+# would then fail silently and status would always be wrong) — fix PATH first.
+export PATH="/usr/sbin:/usr/bin:/sbin:/bin:$PATH"
+# Usage:
+#   cqitv-mode stb       STB-direct mode (yield ITV dial, svc back into bridge)
+#   cqitv-mode router    udpxy mode (router dials ITV, multicast -> HTTP)
+#   cqitv-mode status    show current state
+#   cqitv-mode watchdog  cron-driven convergence check
+
+get() { uci -q get "cqitv.main.$1"; }
+
+svc_iface()   { r="$(get svc_iface)";     [ -n "$r" ] || r=ct-iptv-svc;   echo "$r"; }
+mc_iface()    { r="$(get mc_iface)";      [ -n "$r" ] || r=ct-iptv-mc;    echo "$r"; }
+stb_port()    { r="$(get stb_port)";      [ -n "$r" ] || r=lan2;          echo "$r"; }
+bridge_name() { r="$(get bridge)";        [ -n "$r" ] || r=br-iptv;       echo "$r"; }
+svc_netdev()  { r="$(get svc_netdev)";    [ -n "$r" ] || r=luci_iptv_service_vlan; echo "$r"; }
+br_netdev()   { r="$(get bridge_netdev)"; [ -n "$r" ] || r=luci_iptv_bridge;       echo "$r"; }
+pppoe_if()    { r="$(get iface)";         [ -n "$r" ] || r=pppoe-iptv;    echo "$r"; }
+
+# STB MAC to clone for router dialing (user-configured, or inherit current).
+stb_mac() {
+	local m
+	m="$(get stb_mac)"
+	[ -n "$m" ] && { echo "$m"; return; }
+	uci -q get "network.$(svc_netdev).macaddr" 2>/dev/null
+}
+
+# Bridge port MAC: when bridged to the STB, svc must not carry the STB MAC.
+get_default_svc_mac() {
+	ip link show "$(bridge_name)" 2>/dev/null | awk '/link\/ether/ {print $2}'
+}
+
+set_bridge_ports_stb() {
+	uci -q delete "network.$(br_netdev).ports"
+	uci add_list "network.$(br_netdev).ports=$(stb_port)"
+	uci add_list "network.$(br_netdev).ports=$(svc_iface)"
+	uci add_list "network.$(br_netdev).ports=$(mc_iface)"
+	uci -q commit network
+}
+
+set_bridge_ports_router() {
+	uci -q delete "network.$(br_netdev).ports"
+	uci add_list "network.$(br_netdev).ports=$(stb_port)"
+	uci add_list "network.$(br_netdev).ports=$(mc_iface)"
+	uci -q commit network
+}
+
+status() {
+	local m
+	m="$(get mode)"
+	[ -n "$m" ] || m=router
+	echo "=== ITV 状态 ==="
+	echo "配置模式: $m"
+	if [ ! -d "/sys/class/net/$(bridge_name)" ]; then
+		echo "严重: $(bridge_name) 桥不存在！请检查网络配置中 bridge_netdev 对应的桥"
+		return 1
+	fi
+	if [ -d "/sys/class/net/$(bridge_name)/brif/$(svc_iface)" ]; then
+		echo "$(svc_iface): 在桥内 -> 机顶盒链路通"
+	else
+		echo "$(svc_iface): 不在桥内 -> 机顶盒链路断"
+	fi
+	if [ -d "/sys/class/net/$(pppoe_if)" ]; then
+		echo "$(pppoe_if): 路由器 ITV 拨号在线 -> udpxy 链路通"
+	else
+		echo "$(pppoe_if): 路由器 ITV 拨号离线"
+	fi
+	if pgrep udpxy >/dev/null 2>&1; then
+		echo "udpxy: 运行中 (端口 $(get port))"
+	else
+		echo "udpxy: 未运行"
+	fi
+}
+
+do_stb() {
+	echo ">>> 切换到机顶盒直连模式..."
+	uci set cqitv.main.mode='stb'
+	uci commit cqitv
+	/etc/init.d/cqitv stop
+	local netif
+	netif="$(get iptv_interface)"
+	[ -n "$netif" ] || netif=iptv
+	ifdown "$netif"
+	# Make sure the dial is really gone (same-MAC session held by the router
+	# means the STB can never dial). Kill only the ITV pppd (ipparam iptv) —
+	# never touch pppoe-wan.
+	local i=0
+	while ip link show "$(pppoe_if)" >/dev/null 2>&1 && [ "$i" -lt 10 ]; do
+		for pid in $(pidof pppd); do
+			tr '\0' ' ' < "/proc/$pid/cmdline" 2>/dev/null | grep -q "ipparam iptv" && kill "$pid"
+		done
+		sleep 1
+		i=$((i + 1))
+	done
+	if ip link show "$(pppoe_if)" >/dev/null 2>&1; then
+		echo "警告: $(pppoe_if) 仍在，请检查 pppd 进程"
+	else
+		echo "OK: 路由器 ITV 拨号已断，会话已让出"
+	fi
+	# Bridge layout for STB: svc back in bridge (delete + add_list is the
+	# correct UCI list rewrite; never set a quoted list string).
+	set_bridge_ports_stb
+	# svc as a bridge port must not carry the STB MAC.
+	local brmac clone
+	brmac="$(get_default_svc_mac)"
+	clone="$(stb_mac)"
+	[ -n "$brmac" ] && [ -n "$clone" ] && \
+		uci set "network.$(svc_netdev).macaddr=$brmac"
+	uci commit network
+	[ -n "$brmac" ] && ip link set dev "$(svc_iface)" address "$brmac" 2>/dev/null
+	ifup "$(get bridge_netdev)" 2>/dev/null || ifup luci_iptv 2>/dev/null
+	sleep 2
+	if ip link show "$(svc_iface)" 2>/dev/null | grep -q master; then
+		echo "OK: $(svc_iface) 已回桥"
+	else
+		ip link set "$(svc_iface)" master "$(bridge_name)" 2>/dev/null
+		echo "OK(兜底): 已手动将 $(svc_iface) 塞回桥"
+	fi
+	echo "请重启机顶盒，等待其拨号（1-2 分钟；若 BRAS 冷却可能需 3-5 分钟）"
+	status
+}
+
+do_router() {
+	echo ">>> 切换到 udpxy 模式..."
+	uci set cqitv.main.mode='router'
+	uci commit cqitv
+	/etc/init.d/cqitv stop
+	local netif
+	netif="$(get iptv_interface)"
+	[ -n "$netif" ] || netif=iptv
+	ifdown "$netif"
+	# Router layout: svc out of bridge (PPPoE needs it exclusively, otherwise
+	# the bridge intercepts the PADO reply).
+	set_bridge_ports_router
+	# Router dialing needs the cloned STB MAC (BRAS binds the session to it).
+	local clone
+	clone="$(stb_mac)"
+	[ -n "$clone" ] && {
+		uci set "network.$(svc_netdev).macaddr=$clone"
+		ip link set dev "$(svc_iface)" address "$clone" 2>/dev/null
+	}
+	uci commit network
+	brctl delif "$(bridge_name)" "$(svc_iface)" 2>/dev/null
+	ifup "$netif"
+	echo "等待 ITV PPPoE 拨号..."
+	sleep 8
+	/etc/init.d/cqitv restart
+	logger -t cqitv "mode=router: ITV dial + udpxy restored"
+	echo "OK: 已恢复"
+	status
+}
+
+do_watchdog() {
+	# Cron every 5 min: detect and auto-correct runtime drift.
+	# e.g. in router mode svc gets re-bridged by a network reload (swallows
+	# PADO -> dial stalls), or in stb mode svc falls out of the bridge.
+	# Only acts on drift, so it is idempotent.
+	local m
+	m="$(get mode)"
+	[ -n "$m" ] || m=router
+	if [ "$m" = router ]; then
+		if [ -d "/sys/class/net/$(bridge_name)/brif/$(svc_iface)" ] || \
+		   [ ! -d "/sys/class/net/$(pppoe_if)" ]; then
+			logger -t cqitv "watchdog: router state drifted, reconverging"
+			do_router >/dev/null 2>&1
+		fi
+	else
+		if [ -d "/sys/class/net/$(bridge_name)" ] && \
+		   [ ! -d "/sys/class/net/$(bridge_name)/brif/$(svc_iface)" ]; then
+			logger -t cqitv "watchdog: stb state drifted, reconverging"
+			do_stb >/dev/null 2>&1
+		fi
+	fi
+}
+
+case "$1" in
+	stb|box)       do_stb ;;
+	router|udpxy)  do_router ;;
+	status|"")     status ;;
+	watchdog)      do_watchdog ;;
+	*) echo "用法: cqitv-mode stb|router|status|watchdog"; exit 1 ;;
+esac
