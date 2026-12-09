@@ -1,0 +1,21 @@
+# 离线包构建产物（含 udpxy 二进制和 tar.gz，不入库）
+cqitv-offline.tar.gz
+scripts/udpxy
+*.tar.gz
+
+# 本地真实凭据 / 频道表（切勿提交）
+config.network
+*.m3u.local
+channels.json
+*.pcap
+
+# OpenWrt 编译产物（用根目录锚定，避免误伤 files/usr/bin/）
+/build_dir/
+/bin/
+/staging_dir/
+*.ipk
+
+# 编辑器 / 系统
+.DS_Store
+*.swp
+__pycache__/
