@@ -45,7 +45,11 @@ $ curl -s -o /dev/null -w '%{http_code} %{size_download}\n' \
 
 ### 方式 0：直接装 IPK（最快，aarch64_cortex-a53）
 
-Releases 页提供了预编译的 `cqitv_1.0-1_aarch64_cortex-a53.ipk`（含 udpxy 二进制），下载后：
+Releases 页提供了预编译的 `cqitv_1.0-1_aarch64_cortex-a53.ipk`（含 udpxy 二进制）：
+
+**直接下载**：https://github.com/a7590370/cqcu-iptv/releases/download/v1.0/cqitv_1.0-1_aarch64_cortex-a53.ipk
+
+下载后：
 
 ```bash
 # 网页上传到路由器 /tmp，或：
@@ -56,7 +60,7 @@ opkg install /tmp/cqitv_1.0-1_aarch64_cortex-a53.ipk
 
 装完仍需按下面的「配置」章节填你的 ITV 拨号参数。**注意**：IPK 内的频道表只是格式示例；如果你之前已有 `/usr/share/cqitv/cqitv.m3u`，重装会覆盖它，记得先备份你自己的频道表。
 
-其它架构请自己编 IPK：`sh scripts/build_ipk.py`（改脚本里的 `ARCH`，并放好对应架构的 `scripts/udpxy`）。
+其它架构请自己编 IPK：`python3 scripts/build_ipk.py`（改脚本里的 `ARCH`，并放好对应架构的 `scripts/udpxy`）。
 
 ### 方式 A：OpenWrt 源码编译（标准）
 
