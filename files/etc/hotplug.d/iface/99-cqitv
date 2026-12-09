@@ -1,0 +1,10 @@
+#!/bin/sh
+# Restart the ITV helper when the PPPoE ITV interface comes up.
+# Interface names below default to the common OpenWrt setup; edit to match
+# your /etc/config/network if your ITV interface is named differently.
+
+[ "$ACTION" = "ifup" ] || exit 0
+[ "$INTERFACE" = "iptv" ] || [ "$DEVICE" = "pppoe-iptv" ] || exit 0
+
+sleep 5
+/etc/init.d/cqitv restart >/dev/null 2>&1
