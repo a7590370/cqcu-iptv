@@ -1,0 +1,52 @@
+#!/bin/sh
+# Build an offline install bundle for OpenWrt (no internet / no opkg needed).
+# Output: cqitv-offline.tar.gz in the current directory.
+#
+# Requires a udpxy binary built for your router's architecture. Put it at
+# ./udpxy next to this script before running, e.g. from an OpenWrt box:
+#   scp root@router:/usr/bin/udpxy ./udpxy
+
+set -e
+HERE=$(cd "$(dirname "$0")" && pwd)
+ROOT=$(cd "$HERE/.." && pwd)
+STAGE=$(mktemp -d)
+PKG="$STAGE/cqitv-offline"
+
+mkdir -p "$PKG/files/etc/config" "$PKG/files/etc/init.d" \
+         "$PKG/files/etc/hotplug.d/iface" "$PKG/files/usr/bin" \
+         "$PKG/files/usr/share/cqitv" \
+         "$PKG/files/usr/lib/lua/luci/controller" \
+         "$PKG/files/usr/lib/lua/luci/model/cbi" "$PKG/files/www" "$PKG/bin"
+
+cp "$ROOT/files/etc/config/cqitv"                          "$PKG/files/etc/config/"
+cp "$ROOT/files/etc/init.d/cqitv"                         "$PKG/files/etc/init.d/"
+cp "$ROOT/files/etc/hotplug.d/iface/99-cqitv"             "$PKG/files/etc/hotplug.d/iface/"
+cp "$ROOT/files/usr/bin/cqitv-mode"                       "$PKG/files/usr/bin/"
+cp "$ROOT/files/usr/lib/lua/luci/controller/cqitv.lua"    "$PKG/files/usr/lib/lua/luci/controller/"
+cp "$ROOT/files/usr/lib/lua/luci/model/cbi/cqitv.lua"     "$PKG/files/usr/lib/lua/luci/model/cbi/"
+cp "$ROOT/files/www/cqitv.m3u"                            "$PKG/files/www/"
+cp "$ROOT/files/www/cqitv.m3u"                            "$PKG/files/usr/share/cqitv/cqitv.m3u"
+
+if [ -f "$HERE/udpxy" ]; then
+	cp "$HERE/udpxy" "$PKG/bin/udpxy"
+	chmod +x "$PKG/bin/udpxy"
+else
+	echo "WARNING: $HERE/udpxy not found — bundle will omit the binary."
+fi
+
+cp "$ROOT/scripts/install.sh" "$PKG/install.sh"
+chmod +x "$PKG/install.sh"
+
+cat > "$PKG/README.txt" <<'EOF'
+cqitv offline bundle
+  sh install.sh           fresh install
+  sh install.sh --update  in-place update (keeps your config)
+
+This bundle contains NO account credentials, passwords, MAC addresses or
+VLAN IDs. Configure your ITV PPPoE dial-up in /etc/config/network yourself.
+See the project README for details.
+EOF
+
+tar -czf "$ROOT/cqitv-offline.tar.gz" -C "$STAGE" cqitv-offline
+rm -rf "$STAGE"
+echo "Built: $ROOT/cqitv-offline.tar.gz"
