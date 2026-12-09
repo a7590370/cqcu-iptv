@@ -1,18 +1,16 @@
 #!/bin/sh
 # cqitv offline installer (no-opkg / no-internet OpenWrt).
 # Usage:
-#   sh install.sh            fresh install: install files + print setup hints
-#   sh install.sh --update   in-place update: only refresh files, keep config
+#   sh install.sh    install or upgrade; existing config and channel list are
+#                    always preserved, plugin code is backed up before refresh.
 #
 # NOTE: This installer deliberately does NOT contain any PPPoE username,
 # password, MAC address or VLAN IDs. Those are operator/account specific —
 # configure your ITV dial-up in /etc/config/network yourself (see README).
 
 BASE=$(cd "$(dirname "$0")" && pwd)
-MODE=full
-[ "$1" = "--update" ] && MODE=update
 
-echo "=== cqitv installer (mode: $MODE) ==="
+echo "=== cqitv installer ==="
 
 if [ ! -f "$BASE/udpxy" ]; then
 	echo "ERROR: udpxy binary not found next to this script ($BASE/udpxy)."
@@ -23,11 +21,13 @@ else
 	killall udpxy 2>/dev/null || true
 	sleep 1
 	mkdir -p /usr/bin /usr/sbin
-	cp "$BASE/udpxy" /usr/bin/udpxy
-	chmod +x /usr/bin/udpxy
-	if [ -x /usr/sbin/udpxy ]; then
-		cp "$BASE/udpxy" /usr/sbin/udpxy
-		chmod +x /usr/sbin/udpxy
+	# Keep an existing udpxy (user may have installed a matching build via opkg);
+	# only drop in the bundled one when none is present.
+	if [ -x /usr/bin/udpxy ] || [ -x /usr/sbin/udpxy ]; then
+		echo "Kept existing udpxy (not overwritten)"
+	else
+		cp "$BASE/udpxy" /usr/bin/udpxy
+		chmod +x /usr/bin/udpxy
 	fi
 fi
 
@@ -55,11 +55,23 @@ uci -q get cqitv.main.svc_netdev      >/dev/null 2>&1 || uci set cqitv.main.svc_
 uci -q get cqitv.main.bridge_netdev   >/dev/null 2>&1 || uci set cqitv.main.bridge_netdev='luci_iptv_bridge'
 uci commit cqitv
 
-cp "$BASE/../files/etc/init.d/cqitv" /etc/init.d/cqitv
-cp "$BASE/../files/etc/hotplug.d/iface/99-cqitv" /etc/hotplug.d/iface/99-cqitv
-cp "$BASE/../files/usr/bin/cqitv-mode" /usr/bin/cqitv-mode 2>/dev/null
-cp "$BASE/../files/usr/lib/lua/luci/controller/cqitv.lua" /usr/lib/lua/luci/controller/cqitv.lua
-cp "$BASE/../files/usr/lib/lua/luci/model/cbi/cqitv.lua" /usr/lib/lua/luci/model/cbi/cqitv.lua
+# --- refresh plugin code, backing up any user-modified copies first ---
+# Backups are timestamped and kept under /usr/share/cqitv/backup/ so an upgrade
+# never silently destroys local edits to the service scripts or LuCI pages.
+BK=/usr/share/cqitv/backup
+backup_then_copy() {
+	src=$1; dst=$2
+	if [ -f "$dst" ]; then
+		mkdir -p "$BK"
+		cp "$dst" "$BK/$(basename "$dst").$(date +%Y%m%d%H%M%S).bak" 2>/dev/null
+	fi
+	cp "$src" "$dst"
+}
+backup_then_copy "$BASE/../files/etc/init.d/cqitv" /etc/init.d/cqitv
+backup_then_copy "$BASE/../files/etc/hotplug.d/iface/99-cqitv" /etc/hotplug.d/iface/99-cqitv
+backup_then_copy "$BASE/../files/usr/bin/cqitv-mode" /usr/bin/cqitv-mode
+backup_then_copy "$BASE/../files/usr/lib/lua/luci/controller/cqitv.lua" /usr/lib/lua/luci/controller/cqitv.lua
+backup_then_copy "$BASE/../files/usr/lib/lua/luci/model/cbi/cqitv.lua" /usr/lib/lua/luci/model/cbi/cqitv.lua
 # Only install the placeholder playlist on a fresh install. Never overwrite an
 # existing channel list — that would destroy the user's real 200+ channel table
 # on reinstall/firmware upgrade (a past bug). Keep theirs if present.
