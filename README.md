@@ -205,7 +205,32 @@ cqcu-iptv/
   scripts/
     install.sh                   离线安装器（不含凭据）
     make_offline_package.sh      生成离线包
+  tools/
+    scan_channels.sh             光猫上跑的全段组播扫描
+    rt_exec.py                   SSH 执行/上传/后台启动（凭据走环境变量）
+    parse_pcap.py                pcap 抓包统计
+    analyze_scan.py              对比扫描结果与频道表找新频道
+  docs/
+    抓取频道指南.md              从扫描到生成 m3u8 的完整流程
   config.example.network         ITV 拨号配置模板（占位）
+```
+
+---
+
+## 抓取自己的频道
+
+插件不含任何频道地址——需要你自己发现并生成频道表。仓库里带了一套脱敏的通用工具：全段扫描找有流的组播地址、pcap 抓包精确判据、对比现有表找新频道、生成 m3u8。
+
+👉 **完整操作步骤见 [抓取频道指南](docs/抓取频道指南.md)**
+
+工具一览（在 `tools/`）：
+
+```bash
+export RT_PASS='你的光猫密码' RT_HOST='192.168.1.1'
+python3 tools/rt_exec.py put tools/scan_channels.sh /tmp/scan_channels.sh   # 上传扫描脚本
+python3 tools/rt_exec.py exec 'sh /tmp/scan_channels.sh'                     # 全段扫描
+python3 tools/analyze_scan.py scan_result.txt 我的频道表.m3u8                # 找新频道
+python3 tools/parse_pcap.py scan.pcap                                        # 抓包精确统计
 ```
 
 ---
