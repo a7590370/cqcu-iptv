@@ -39,8 +39,7 @@ chmod +x "$PKG/install.sh"
 
 cat > "$PKG/README.txt" <<'EOF'
 cqitv offline bundle
-  sh install.sh           fresh install
-  sh install.sh --update  in-place update (keeps your config)
+  sh install.sh    install / re-run (keeps existing config and playlist)
 
 This bundle contains NO account credentials, passwords, MAC addresses or
 VLAN IDs. Configure your ITV PPPoE dial-up in /etc/config/network yourself.
