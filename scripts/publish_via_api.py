@@ -58,8 +58,11 @@ def main():
     print(f"Repo: {repo.get('html_url')}")
 
     # --- upload every tracked file via Contents API ---
+    # core.quotepath=false: 避免中文文件名被转义成 "docs/\346\212..." 导致 API 404
     files = subprocess.check_output(
-        ["git", "ls-files"], cwd=ROOT, text=True).splitlines()
+        ["git", "-c", "core.quotepath=false", "ls-files", "-z"],
+        cwd=ROOT, text=True).split("\0")
+    files = [f for f in files if f]
     print(f"Uploading {len(files)} files ...")
     for rel in files:
         p = ROOT / rel
