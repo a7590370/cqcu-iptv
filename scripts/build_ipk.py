@@ -30,6 +30,10 @@ Architecture: {ARCH}
 Maintainer: cqcu-iptv contributors
 Section: multimedia
 Priority: optional
+Conffiles:
+ /etc/config/cqitv
+ /usr/share/cqitv/cqitv.m3u
+ /www/cqitv.m3u
 Description: ITV multicast-to-HTTP helper (IGMPv2 + udpxy on PPPoE)
  Wraps udpxy for PPPoE-encapsulated IPTV multicast. Provides IGMPv2 forcing,
  STB-direct / router(udpxy) dual mode, watchdog self-healing, and a LuCI page.
