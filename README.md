@@ -60,7 +60,7 @@ ssh root@192.168.1.1
 opkg install /tmp/cqitv_1.0-1_aarch64_cortex-a53.ipk
 ```
 
-装完仍需按下面的「配置」章节填你的 ITV 拨号参数。**注意**：IPK 内的频道表只是格式示例；如果你之前已有 `/usr/share/cqitv/cqitv.m3u`，重装会覆盖它，记得先备份你自己的频道表。
+装完仍需按下面的「配置」章节填你的 ITV 拨号参数。**注意**：IPK 内的频道表只是格式示例。IPK 已把 `/etc/config/cqitv` 和频道表声明为 conffiles，opkg 升级时会保留你自己改过的版本；离线安装器 `install.sh` 同样不会覆盖已存在的频道表。但首次安装前仍建议备份你自己的频道表，以防万一。
 
 其它架构请自己编 IPK：`python3 scripts/build_ipk.py`（改脚本里的 `ARCH`，并放好对应架构的 `scripts/udpxy`）。
 
