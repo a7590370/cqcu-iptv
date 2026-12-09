@@ -10,6 +10,7 @@ import os
 import subprocess
 import sys
 import urllib.error
+import urllib.parse
 import urllib.request
 from pathlib import Path
 
@@ -66,10 +67,12 @@ def main():
             print(f"  SKIP (missing) {rel}")
             continue
         content = base64.b64encode(p.read_bytes()).decode()
+        # URL-encode each path segment (handles Chinese/non-ASCII filenames)
+        enc = "/".join(urllib.parse.quote(seg) for seg in rel.split("/"))
         # check if file already exists to get its sha (for update)
         sha = None
         try:
-            existing = api("GET", f"/repos/{OWNER}/{REPO}/contents/{rel}")
+            existing = api("GET", f"/repos/{OWNER}/{REPO}/contents/{enc}")
             sha = existing.get("sha")
         except RuntimeError:
             pass
@@ -80,7 +83,7 @@ def main():
         }
         if sha:
             body["sha"] = sha
-        api("PUT", f"/repos/{OWNER}/{REPO}/contents/{rel}", body=body)
+        api("PUT", f"/repos/{OWNER}/{REPO}/contents/{enc}", body=body)
         print(f"  OK {rel}")
 
     # --- release + IPK ---
