@@ -60,7 +60,7 @@ ssh root@192.168.1.1
 opkg install /tmp/cqitv_1.0-1_aarch64_cortex-a53.ipk
 ```
 
-装完仍需按下面的「配置」章节填你的 ITV 拨号参数。**注意**：IPK 内的频道表只是格式示例。IPK 已把 `/etc/config/cqitv` 和频道表声明为 conffiles，opkg 升级时会保留你自己改过的版本；离线安装器 `install.sh` 同样不会覆盖已存在的频道表。但首次安装前仍建议备份你自己的频道表，以防万一。
+装完仍需按下面的「配置」章节填你的 ITV 拨号参数。**注意**：IPK 内的频道表只是格式示例。IPK 已把 `/etc/config/cqitv` 和频道表声明为 conffiles，opkg 升级时会保留你自己改过的版本；离线安装器 `install.sh` 同样不会覆盖已存在的配置和频道表，覆盖旧版插件代码前会先备份到 `/usr/share/cqitv/backup/`。但首次安装前仍建议备份你自己的频道表，以防万一。
 
 其它架构请自己编 IPK：`python3 scripts/build_ipk.py`（改脚本里的 `ARCH`，并放好对应架构的 `scripts/udpxy`）。
 
@@ -91,8 +91,7 @@ scp cqitv-offline.tar.gz root@192.168.1.1:/tmp/
 ssh root@192.168.1.1
 cd /tmp && tar -xzf cqitv-offline.tar.gz
 cd cqitv-offline
-sh install.sh            # 全新安装
-# 或 sh install.sh --update  固件升级后就地更新（保留现有配置）
+sh install.sh            # 安装或升级（现有配置/频道表自动保留，插件代码覆盖前会备份）
 ```
 
 安装器只负责装文件、启用自启、加 watchdog 定时任务——**不会写任何账号密码**。
@@ -177,7 +176,7 @@ curl -s http://192.168.1.1:4022/status        # udpxy 状态页
 | 切换模式后状态没变 | 刷新 LuCI 页面；`cqitv-mode status` 看真实状态 |
 | 频道列表 404 | `playlist` 开关没开，或 `/usr/share/cqitv/cqitv.m3u` 不存在 |
 | 开机后不自动起 | `/etc/init.d/cqitv enabled` 确认自启；cron 里有没有 watchdog 条目 |
-| 升级固件后失效 | 重新跑 `sh install.sh --update`；确认 `/etc/config/network` 的 ITV 配置还在；再检查 `playlist` 开关是否保留 |
+| 升级固件后失效 | 重新跑 `sh install.sh`（会自动保留现有配置/频道表，覆盖旧代码前先备份到 `/usr/share/cqitv/backup/`）；确认 `/etc/config/network` 的 ITV 配置还在，再检查 `playlist` 开关 |
 
 关键诊断命令：
 
