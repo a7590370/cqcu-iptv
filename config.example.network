@@ -1,5 +1,5 @@
 # 示例：ITV 独立 PPPoE 拨号 + VLAN + 桥接配置
-# 适用：PonWRT 光猫路由一体机（实测设备 烽火 5585F CT），PON 上行口为 pon0。
+# 适用：OpenWrt / PonWRT 光猫路由一体机，PON 上行口通常为 pon0（按实际改）。
 # 这是模板，所有 <...> 占位符必须换成你运营商给你的真实值。
 # 追加到 /etc/config/network 末尾（不要整体覆盖你的 network 文件）。
 #
@@ -22,7 +22,7 @@ config interface 'iptv'
 config device 'luci_iptv_service_vlan'
 	option name 'ct-iptv-svc'
 	option type '8021q'
-	option ifname 'pon0'              # PON 上行口；烽火 5585F CT 即 pon0，其它光猫按实际改
+	option ifname 'pon0'              # PON 上行口；光猫一体机通常是 pon0，按实际改
 	option vid '<业务VLAN ID>'
 	option macaddr '<机顶盒MAC>'      # 关键：BRAS 按 MAC 绑定 ITV 会话
 
