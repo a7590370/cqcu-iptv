@@ -16,7 +16,7 @@ mkdir -p "$PKG/files/etc/config" "$PKG/files/etc/init.d" \
          "$PKG/files/etc/hotplug.d/iface" "$PKG/files/usr/bin" \
          "$PKG/files/usr/share/cqitv" \
          "$PKG/files/usr/lib/lua/luci/controller" \
-         "$PKG/files/usr/lib/lua/luci/model/cbi" "$PKG/files/www" "$PKG/bin"
+         "$PKG/files/usr/lib/lua/luci/model/cbi" "$PKG/files/www"
 
 cp "$ROOT/files/etc/config/cqitv"                          "$PKG/files/etc/config/"
 cp "$ROOT/files/etc/init.d/cqitv"                         "$PKG/files/etc/init.d/"
@@ -28,8 +28,9 @@ cp "$ROOT/files/www/cqitv.m3u"                            "$PKG/files/www/"
 cp "$ROOT/files/www/cqitv.m3u"                            "$PKG/files/usr/share/cqitv/cqitv.m3u"
 
 if [ -f "$HERE/udpxy" ]; then
-	cp "$HERE/udpxy" "$PKG/bin/udpxy"
-	chmod +x "$PKG/bin/udpxy"
+	# Place udpxy next to install.sh so the package-root layout is self-contained.
+	cp "$HERE/udpxy" "$PKG/udpxy"
+	chmod +x "$PKG/udpxy"
 else
 	echo "WARNING: $HERE/udpxy not found — bundle will omit the binary."
 fi
