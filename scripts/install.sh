@@ -10,10 +10,29 @@
 
 BASE=$(cd "$(dirname "$0")" && pwd)
 
+# Locate the bundled `files/` tree and udpxy binary. The offline bundle places
+# install.sh at the package root (next to files/ and udpxy), while running from
+# the source repo places it in scripts/ (files/ one level up, udpxy alongside).
+# Resolve both layouts so `sh install.sh` works in either place.
+if [ -d "$BASE/files" ]; then
+	FILES="$BASE/files"
+elif [ -d "$BASE/../files" ]; then
+	FILES="$BASE/../files"
+else
+	FILES="$BASE/files"
+fi
+if [ -f "$BASE/udpxy" ]; then
+	UDPXY="$BASE/udpxy"
+elif [ -f "$BASE/bin/udpxy" ]; then
+	UDPXY="$BASE/bin/udpxy"
+else
+	UDPXY="$BASE/udpxy"
+fi
+
 echo "=== cqitv installer ==="
 
-if [ ! -f "$BASE/udpxy" ]; then
-	echo "ERROR: udpxy binary not found next to this script ($BASE/udpxy)."
+if [ ! -f "$UDPXY" ]; then
+	echo "ERROR: udpxy binary not found next to this script ($UDPXY)."
 	echo "       Put a udpxy binary built for your router's arch here, or"
 	echo "       'opkg install udpxy' and skip the binary copy below."
 else
@@ -26,7 +45,7 @@ else
 	if [ -x /usr/bin/udpxy ] || [ -x /usr/sbin/udpxy ]; then
 		echo "Kept existing udpxy (not overwritten)"
 	else
-		cp "$BASE/udpxy" /usr/bin/udpxy
+		cp "$UDPXY" /usr/bin/udpxy
 		chmod +x /usr/bin/udpxy
 	fi
 fi
@@ -34,7 +53,7 @@ fi
 # --- plugin files ---
 mkdir -p /etc/config /etc/init.d /etc/hotplug.d/iface /usr/share/cqitv /www /usr/bin
 mkdir -p /usr/lib/lua/luci/controller /usr/lib/lua/luci/model/cbi
-[ -f /etc/config/cqitv ] || cp "$BASE/../files/etc/config/cqitv" /etc/config/cqitv
+[ -f /etc/config/cqitv ] || cp "$FILES/etc/config/cqitv" /etc/config/cqitv
 
 # Config completeness: LuCI saves may drop options that aren't declared in CBI.
 uci -q get cqitv.main.enabled         >/dev/null 2>&1 || uci set cqitv.main.enabled='1'
@@ -67,18 +86,18 @@ backup_then_copy() {
 	fi
 	cp "$src" "$dst"
 }
-backup_then_copy "$BASE/../files/etc/init.d/cqitv" /etc/init.d/cqitv
-backup_then_copy "$BASE/../files/etc/hotplug.d/iface/99-cqitv" /etc/hotplug.d/iface/99-cqitv
-backup_then_copy "$BASE/../files/usr/bin/cqitv-mode" /usr/bin/cqitv-mode
-backup_then_copy "$BASE/../files/usr/lib/lua/luci/controller/cqitv.lua" /usr/lib/lua/luci/controller/cqitv.lua
-backup_then_copy "$BASE/../files/usr/lib/lua/luci/model/cbi/cqitv.lua" /usr/lib/lua/luci/model/cbi/cqitv.lua
+backup_then_copy "$FILES/etc/init.d/cqitv" /etc/init.d/cqitv
+backup_then_copy "$FILES/etc/hotplug.d/iface/99-cqitv" /etc/hotplug.d/iface/99-cqitv
+backup_then_copy "$FILES/usr/bin/cqitv-mode" /usr/bin/cqitv-mode
+backup_then_copy "$FILES/usr/lib/lua/luci/controller/cqitv.lua" /usr/lib/lua/luci/controller/cqitv.lua
+backup_then_copy "$FILES/usr/lib/lua/luci/model/cbi/cqitv.lua" /usr/lib/lua/luci/model/cbi/cqitv.lua
 # Only install the placeholder playlist on a fresh install. Never overwrite an
 # existing channel list — that would destroy the user's real 200+ channel table
 # on reinstall/firmware upgrade (a past bug). Keep theirs if present.
 if [ -f /usr/share/cqitv/cqitv.m3u ]; then
 	echo "Kept existing playlist /usr/share/cqitv/cqitv.m3u (not overwritten)"
 else
-	cp "$BASE/../files/www/cqitv.m3u" /usr/share/cqitv/cqitv.m3u
+	cp "$FILES/www/cqitv.m3u" /usr/share/cqitv/cqitv.m3u
 fi
 
 # --- keep /etc/iptv.nft across firmware upgrades (firewall bridge rules) ---
