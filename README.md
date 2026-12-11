@@ -2,7 +2,7 @@
 
 **PonWRT 光猫路由一体机上的 ITV 组播转 HTTP 助手：PPPoE 独立拨号 · IGMPv2 · udpxy · 机顶盒/光猫双模切换 · 开机自愈。**
 
-> **适用设备**：烽火 5585F CT（GPON 光猫路由一体机，PonWRT 固件，`aarch64_cortex-a53`），本项目即在该设备上实测通过。其它 PonWRT / OpenWrt 光猫一体机也可用，按实际接口名调整配置即可。
+> **适用设备**：OpenWrt / PonWRT 光猫路由一体机（`aarch64_cortex-a53`），按实际接口名调整配置即可。
 
 很多运营商 IPTV 走**独立的 PPPoE 拨号线路**，组播流只能在光猫这一侧收到，手机、电脑、电视等局域网设备没法直接播组播地址。这个插件把 ITV 组播通过 [udpxy](https://www.udpxy.com/) 转成普通 HTTP 单播（`http://光猫LAN_IP:4022/udp/组播地址:端口`），任何通用播放器（VLC / PotPlayer / nPlayer / 手机 IPTV App）连家里 WiFi 就能看。
 
@@ -45,9 +45,9 @@ $ curl -s -o /dev/null -w '%{http_code} %{size_download}\n' \
 
 ## 安装
 
-### 方式 0：直接装 IPK（最快，烽火 5585F CT / aarch64_cortex-a53）
+### 方式 0：直接装 IPK（最快，aarch64_cortex-a53）
 
-Releases 页提供了预编译的 `cqitv_1.0-1_aarch64_cortex-a53.ipk`（含 udpxy 二进制），已在烽火 5585F CT（PonWRT）上实测安装与拉流通过：
+Releases 页提供了预编译的 `cqitv_1.0-1_aarch64_cortex-a53.ipk`（含 udpxy 二进制），适用于 `aarch64_cortex-a53` 架构的 OpenWrt / PonWRT 光猫路由一体机：
 
 **直接下载**：https://github.com/a7590370/cqcu-iptv/releases/download/v1.0/cqitv_1.0-1_aarch64_cortex-a53.ipk
 
@@ -109,7 +109,7 @@ sh install.sh            # 安装或升级（现有配置/频道表自动保留�
 | 用户名 / 密码 | 你的 ITV 开户信息（装维单子 / 光猫 / 机顶盒） |
 | 业务 VLAN ID / 组播 VLAN ID | 运营商分配，抓包或问装维 |
 | 机顶盒 MAC | 机顶盒背面标签 / 系统信息 / 抓包 |
-| PON 上行口设备名 | 光猫一体机通常是 `pon0`（烽火 5585F CT 即 `pon0`），以实际 network 配置为准 |
+| PON 上行口设备名 | 光猫一体机通常是 `pon0`，以实际 network 配置为准 |
 
 **没有账号绑定就能拨号为前提**；如果 BRAS 严格绑定机顶盒 MAC，务必配 `macaddr` 为机顶盒 MAC。
 
@@ -239,7 +239,7 @@ python3 tools/parse_pcap.py scan.pcap                                        # �
 - **双模互斥**：机顶盒和 udpxy 共用一条 ITV 会话，不能同时看
 - **带宽**：4K 频道单路码率很高，同时开多路可能顶满 ITV 线路带宽导致花屏；udpxy 的 `-c` 只是连接数上限，不是带宽
 - **仅内网**：udpxy 地址是光猫 LAN 口 IP，出门在外看不了（要外网看需另配 VPN/反向代理，本项目不涉及）
-- **运营商/设备差异**：VLAN / MAC 绑定 / IGMP 行为各家不同，本项目按重庆联通 + 烽火 5585F CT（PonWRT 光猫一体机，`pon0` 上行口）的拓扑实现，其它运营商或光猫型号可能需要调整参数
+- **运营商/设备差异**：VLAN / MAC 绑定 / IGMP 行为各家不同，本项目按常见 PonWRT / OpenWrt 光猫一体机（`pon0` 上行口）的拓扑实现，不同运营商或机型可能需要调整参数
 
 ---
 
