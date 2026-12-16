@@ -16,7 +16,7 @@ jobs:
 
     steps:
       - name: Install prerequisites
-        run: apk add --no-cache git openssl apk-tools gh
+        run: apk add --no-cache git openssl apk-tools python3
 
       - name: Checkout
         uses: actions/checkout@v4
@@ -31,25 +31,21 @@ jobs:
 
       - name: Verify package
         run: |
+          echo "--- package info ---"
           apk info -L ./cqitv-1.0-r1.apk || true
           echo "--- signature check (expect OK) ---"
           apk verify ./cqitv-1.0-r1.apk
 
       - name: Upload apk to Release
         env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           TAG="${GITHUB_REF_NAME}"
           case "$TAG" in
             v*) ;;
             *) TAG="v1.0-apk" ;;
           esac
-          # Ensure the release exists
-          if ! gh release view "$TAG" >/dev/null 2>&1; then
-            gh release create "$TAG" --title "$TAG - signed apk package" \
-              --notes "Signed apk-tools v3 package for aarch64_cortex-a53 (QWRT/OpenWrt apk firmware). Install the public key from keys/cqcu-iptv.rsa.pub first, then: apk add --allow-untrusted cqitv-1.0-r1.apk"
-          fi
-          gh release upload "$TAG" ./cqitv-1.0-r1.apk --clobber
+          python3 scripts/upload_apk_release.py ./cqitv-1.0-r1.apk "$TAG"
 
       - name: Upload artifact
         uses: actions/upload-artifact@v4
