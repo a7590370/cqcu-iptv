@@ -43,25 +43,12 @@ elif [ -z "$SIGN_KEY" ]; then
 fi
 trap 'rm -f "$TMP_KEY"' EXIT INT TERM
 
-# apk-tools 3.x is required. Depending on the build, mkpkg/adbsign are either
-# `apk mkpkg` subcommands or standalone `apk-mkpkg` binaries. Detect both.
+# apk-tools 3.x is required (apk mkpkg / apk adbsign subcommands).
 echo "apk-tools: $(apk --version 2>&1 | head -1)"
-if apk --help 2>&1 | grep -q mkpkg || apk mkpkg 2>&1 | grep -qi 'usage'; then
-    APK_MKPKG="apk mkpkg"
-elif command -v apk-mkpkg >/dev/null 2>&1; then
-    APK_MKPKG="apk-mkpkg"
-else
+if ! apk --help 2>&1 | grep -q mkpkg; then
     echo "ERROR: apk-tools 3.x with mkpkg required. Use Alpine 3.23+." >&2
     exit 1
 fi
-if apk --help 2>&1 | grep -q adbsign || apk adbsign 2>&1 | grep -qi 'usage'; then
-    APK_ADBSIGN="apk adbsign"
-elif command -v apk-adbsign >/dev/null 2>&1; then
-    APK_ADBSIGN="apk-adbsign"
-else
-    APK_ADBSIGN=""
-fi
-echo "mkpkg cmd: $APK_MKPKG | adbsign cmd: ${APK_ADBSIGN:-NONE}"
 
 rm -rf "$BUILD"
 mkdir -p "$BUILD"
@@ -106,8 +93,7 @@ chmod 755 "$BUILD/pre-deinstall"
 
 # -- Build the v3 package ----------------------------------------------------
 rm -f "$OUT"
-# shellcheck disable=SC2086
-eval "$APK_MKPKG" \
+apk mkpkg \
     -F "$BUILD" \
     -I "name:$PKG" \
     -I "version:$VERSION" \
@@ -125,12 +111,11 @@ eval "$APK_MKPKG" \
 echo "built: $OUT ($(wc -c < "$OUT") bytes, unsigned)"
 
 # -- Sign --------------------------------------------------------------------
-if [ -n "$APK_ADBSIGN" ] && [ -n "$SIGN_KEY" ] && [ -s "$SIGN_KEY" ]; then
-    # shellcheck disable=SC2086
-    eval "$APK_ADBSIGN" --sign-key "$SIGN_KEY" "$OUT"
+if [ -n "$SIGN_KEY" ] && [ -s "$SIGN_KEY" ]; then
+    apk adbsign --sign-key "$SIGN_KEY" "$OUT"
     echo "signed: $OUT"
 else
-    echo "NOTE: no signer/key - package is UNSIGNED (install with --allow-untrusted)"
+    echo "NOTE: no signing key - package is UNSIGNED (install with --allow-untrusted)"
 fi
 
 rm -rf "$BUILD"
