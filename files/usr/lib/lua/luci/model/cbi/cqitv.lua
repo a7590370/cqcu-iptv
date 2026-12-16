@@ -1,4 +1,4 @@
-local m = Map("cqitv", "ITV Multicast to HTTP", "ITV PPPoE interface / IGMPv2 / udpxy settings")
+local m = Map("cqitv", "ITV 组播转 HTTP", "ITV PPPoE 接口 / IGMPv2 / udpxy 设置")
 
 -- Current config mode (persisted in uci)
 local cur_mode = "router"
@@ -11,6 +11,9 @@ local function esc(s)
 	return (s:gsub("&", "&amp;"):gsub("<", "&lt;"):gsub(">", "&gt;"))
 end
 
+-- State detection keeps matching the raw English status output, so the
+-- runtime script and its consumers stay untouched; only the display text is
+-- translated into Chinese below.
 local udpxy_on = sys_stat:match("udpxy: running") ~= nil
 local stb_link = sys_stat:match("STB link up") ~= nil
 local dial_up  = sys_stat:match("ITV dial online") ~= nil
@@ -21,22 +24,22 @@ local GREEN, ORANGE, RED = "#2ecc71", "#e67e22", "#e74c3c"
 -- ============ State determination ============
 local state_color, state_text, mode_name
 if not enabled then
-	state_color, state_text, mode_name = RED, "ITV service disabled", "Disabled"
+	state_color, state_text, mode_name = RED, "ITV 服务已停用", "已停用"
 elseif cur_mode == "stb" then
-	mode_name = "STB direct (stb)"
+	mode_name = "机顶盒直连 (stb)"
 	if stb_link then
-		state_color, state_text = GREEN, "ITV running - STB direct mode"
+		state_color, state_text = GREEN, "ITV 运行中 - 机顶盒直连模式"
 	else
-		state_color, state_text = ORANGE, "STB direct mode - bridge link error (reboot the STB or use the switch button below)"
+		state_color, state_text = ORANGE, "机顶盒直连模式 - 桥接链路异常（请重启机顶盒，或使用下方切换按钮）"
 	end
 else
-	mode_name = "udpxy unicast (router)"
+	mode_name = "udpxy 单播 (router)"
 	if udpxy_on and dial_up then
-		state_color, state_text = GREEN, "ITV running - udpxy unicast mode"
+		state_color, state_text = GREEN, "ITV 运行中 - udpxy 单播模式"
 	elseif dial_up then
-		state_color, state_text = ORANGE, "udpxy unicast mode - dial online but udpxy not running (refresh shortly or use the switch button)"
+		state_color, state_text = ORANGE, "udpxy 单播模式 - 拨号已在线但 udpxy 未运行（稍后刷新，或使用下方切换按钮）"
 	else
-		state_color, state_text = ORANGE, "udpxy unicast mode - ITV dial not ready (wait for dial or use the switch button)"
+		state_color, state_text = ORANGE, "udpxy 单播模式 - ITV 拨号未就绪（等待拨号，或使用下方切换按钮）"
 	end
 end
 
@@ -44,40 +47,64 @@ local banner_html = string.format(
 	'<div style="font-size:110%%;font-weight:bold;color:%s;padding:4px 0">%s</div>',
 	state_color, state_text)
 
+-- Translate the English status output of cqitv-mode into Chinese for display.
+-- Patterns are escaped so literal punctuation in the status text is safe.
+local function pat(s)
+	return (s:gsub("([%^%$%(%)%%%.%[%]%*%+%-%?])", "%%%1"))
+end
+local rules = {
+	{"=== ITV status ===", "=== ITV 状态 ==="},
+	{"configured mode:", "配置模式:"},
+	{"CRITICAL:", "严重错误:"},
+	{"bridge missing! Check the bridge mapped to bridge_netdev in the network config", "网桥不存在！请检查网络配置中 bridge_netdev 对应的网桥"},
+	{"not in bridge -> STB link down", "未加入网桥 -> 机顶盒链路断"},
+	{"in bridge -> STB link up", "已加入网桥 -> 机顶盒链路通"},
+	{"router ITV dial online -> udpxy link up", "路由器 ITV 拨号在线 -> udpxy 链路通"},
+	{"router ITV dial offline", "路由器 ITV 拨号离线"},
+	{"running (port ", "运行中 (端口 "},
+	{"stopped", "已停止"},
+}
+local function zh(s)
+	for _, r in ipairs(rules) do
+		s = s:gsub(pat(r[1]), r[2])
+	end
+	s = s:gsub("链路通", "✔ 链路通"):gsub("链路断", "✘ 链路断")
+	s = s:gsub("运行中", "✔ 运行中"):gsub("已停止", "✘ 已停止")
+	return s
+end
+
 local detail_html
 if sys_stat ~= "" then
-	local d = esc(sys_stat)
-	d = d:gsub("link up", "✔ link up"):gsub("link down", "✘ link down")
-	d = d:gsub("running", "✔ running"):gsub("stopped", "✘ stopped")
+	local d = esc(zh(sys_stat))
 	detail_html = '<pre style="margin:0;padding:6px 8px;line-height:1.7;font-size:13px;color:inherit">' .. d .. "</pre>"
 else
-	detail_html = "<i>Unable to get detailed status (/usr/bin/cqitv-mode missing?)</i>"
+	detail_html = "<i>无法获取详细状态（/usr/bin/cqitv-mode 缺失？）</i>"
 end
 
 -- ============ Section 1: running status (top, display only, no uci binding) ============
 local stsec = m:section(SimpleSection)
 
-local banner = stsec:option(DummyValue, "_banner", "Status")
+local banner = stsec:option(DummyValue, "_banner", "状态")
 banner.rawhtml = true
 function banner.cfgvalue() return banner_html end
 
-local detail = stsec:option(DummyValue, "_detail", "Details")
+local detail = stsec:option(DummyValue, "_detail", "详细信息")
 detail.rawhtml = true
 function detail.cfgvalue() return detail_html end
 
 -- ============ Section 2: running mode switch ============
-local msec = m:section(TypedSection, "cqitv", "Mode switch")
+local msec = m:section(TypedSection, "cqitv", "模式切换")
 msec.anonymous = true
 
-local mode = msec:option(ListValue, "mode", "Running mode")
-mode.description = "udpxy and the STB are mutually exclusive (they share one ITV dial session); refresh this page after switching to update the status above"
-mode:value("router", "udpxy unicast mode (PC / phone / TV watching IPTV)")
-mode:value("stb", "STB direct mode (STB watching TV)")
+local mode = msec:option(ListValue, "mode", "运行模式")
+mode.description = "udpxy 与机顶盒互斥（共用一条 ITV 拨号会话）；切换后请刷新本页以更新上方状态"
+mode:value("router", "udpxy 单播模式（电脑 / 手机 / 电视看 IPTV）")
+mode:value("stb", "机顶盒直连模式（机顶盒看电视）")
 
-local apply = msec:option(Button, "_apply_mode", "Apply switch")
-apply.inputtitle = "Switch to selected mode"
+local apply = msec:option(Button, "_apply_mode", "应用切换")
+apply.inputtitle = "切换到所选模式"
 apply.inputstyle = "apply"
-apply.description = "Takes effect immediately (STB mode needs the STB rebooted to dial)"
+apply.description = "立即生效（机顶盒模式需重启机顶盒才能拨号）"
 apply.write = function()
 	local v = luci.http.formvalue("cbid.cqitv.main.mode") or cur_mode
 	if v ~= "router" and v ~= "stb" then v = "router" end
@@ -85,22 +112,22 @@ apply.write = function()
 end
 
 -- ============ Section 3: basic settings ============
-local s = m:section(TypedSection, "cqitv", "Basic settings")
+local s = m:section(TypedSection, "cqitv", "基本设置")
 s.anonymous = true
 
-local en = s:option(Flag, "enabled", "Enable service")
+local en = s:option(Flag, "enabled", "启用服务")
 en.default = "1"
 
-local port = s:option(Value, "port", "HTTP port")
+local port = s:option(Value, "port", "HTTP 端口")
 port.datatype = "port"
 port.default = "4022"
 
-local listen = s:option(Value, "listen", "Listen address")
+local listen = s:option(Value, "listen", "监听地址")
 listen.default = "0.0.0.0"
 
 -- Multicast interface: drop-down lists real devices under /sys/class/net
-local iface = s:option(ListValue, "iface", "Multicast interface (Linux device name)")
-iface.description = "Interface used by udpxy -m, usually the ITV PPPoE interface (e.g. pppoe-iptv)"
+local iface = s:option(ListValue, "iface", "组播接口（Linux 设备名）")
+iface.description = "udpxy -m 使用的接口，通常为 ITV PPPoE 接口（如 pppoe-iptv）"
 
 local seen_dev = {}
 local function add_dev(name)
@@ -125,8 +152,8 @@ if devf then
 end
 
 -- ITV network interface: drop-down lists interfaces in /etc/config/network
-local netif = s:option(ListValue, "iptv_interface", "ITV network interface")
-netif.description = "Interface name in /etc/config/network, used to restart the ITV port (ifdown/ifup)"
+local netif = s:option(ListValue, "iptv_interface", "ITV 网络接口")
+netif.description = "/etc/config/network 中的接口名，用于重启 ITV 口（ifdown/ifup）"
 
 local seen_net = {}
 local function add_net(name)
@@ -141,52 +168,52 @@ m.uci:foreach("network", "interface", function(sec)
 	add_net(sec[".name"])
 end)
 
-local clients = s:option(Value, "clients", "Max clients")
+local clients = s:option(Value, "clients", "最大客户端数")
 clients.datatype = "uinteger"
 clients.default = "10"
 
-local igmp = s:option(ListValue, "igmp_version", "IGMP version")
-igmp:value("2", "IGMPv2 (recommended; ISP switches usually only accept v2)")
+local igmp = s:option(ListValue, "igmp_version", "IGMP 版本")
+igmp:value("2", "IGMPv2（推荐；运营商交换机通常只接受 v2）")
 igmp:value("3", "IGMPv3")
 igmp.default = "2"
 
-local pl = s:option(Flag, "playlist", "Enable playlist")
+local pl = s:option(Flag, "playlist", "启用播放列表")
 pl.default = "1"
-pl.description = "When enabled, publishes /www/cqitv.m3u; available on the LAN at http://router-IP/cqitv.m3u"
+pl.description = "启用后发布 /www/cqitv.m3u，局域网可通过 http://路由器IP/cqitv.m3u 访问"
 
-local rst = s:option(Button, "_restart_itv", "Restart ITV port")
-rst.inputtitle = "Restart ITV now"
+local rst = s:option(Button, "_restart_itv", "重启 ITV 口")
+rst.inputtitle = "立即重启 ITV"
 rst.inputstyle = "apply"
 rst.write = function()
 	luci.sys.call("/etc/init.d/cqitv restartitv >/dev/null 2>&1")
 end
 
 -- ============ Section 4: topology parameters (fill in for your network) ============
-local ts = m:section(TypedSection, "cqitv", "Topology parameters (adjust to your network)")
+local ts = m:section(TypedSection, "cqitv", "拓扑参数（按你的网络调整）")
 ts.anonymous = true
 
-local mac = ts:option(Value, "stb_mac", "STB MAC")
-mac.description = "Clone the STB MAC when the router dials ITV (BRAS binds the session by MAC). If left empty, the existing macaddr on the VLAN device is used. Format aa:bb:cc:dd:ee:ff"
+local mac = ts:option(Value, "stb_mac", "机顶盒 MAC")
+mac.description = "路由器拨 ITV 时克隆机顶盒 MAC（BRAS 按 MAC 绑定会话）。留空则使用 VLAN 设备上已有的 macaddr。格式 aa:bb:cc:dd:ee:ff"
 
-local svci = ts:option(Value, "svc_iface", "ITV VLAN sub-interface")
+local svci = ts:option(Value, "svc_iface", "ITV VLAN 子接口")
 svci.default = "ct-iptv-svc"
-svci.description = "VLAN sub-interface used for the PPPoE dial (Linux device name)"
+svci.description = "用于 PPPoE 拨号的 VLAN 子接口（Linux 设备名）"
 
-local mci = ts:option(Value, "mc_iface", "Multicast VLAN sub-interface")
+local mci = ts:option(Value, "mc_iface", "组播 VLAN 子接口")
 mci.default = "ct-iptv-mc"
 
-local brg = ts:option(Value, "bridge", "ITV bridge name")
+local brg = ts:option(Value, "bridge", "ITV 网桥名称")
 brg.default = "br-iptv"
 
-local stbp = ts:option(Value, "stb_port", "LAN port connected to the STB")
+local stbp = ts:option(Value, "stb_port", "连接机顶盒的 LAN 口")
 stbp.default = "lan2"
 
-local svcn = ts:option(Value, "svc_netdev", "VLAN device section name")
+local svcn = ts:option(Value, "svc_netdev", "VLAN 设备段名")
 svcn.default = "luci_iptv_service_vlan"
-svcn.description = "device section name in /etc/config/network for the VLAN sub-interface"
+svcn.description = "/etc/config/network 中该 VLAN 子接口的 device 段名"
 
-local brn = ts:option(Value, "bridge_netdev", "Bridge device section name")
+local brn = ts:option(Value, "bridge_netdev", "网桥设备段名")
 brn.default = "luci_iptv_bridge"
-brn.description = "device section name in /etc/config/network for the ITV bridge"
+brn.description = "/etc/config/network 中 ITV 网桥的 device 段名"
 
 return m
