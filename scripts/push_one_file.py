@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
-"""用 GitHub REST API 更新单个文件；token 从 git credential manager 读取，
-不进命令行、不写磁盘。避免整仓库重写，只推指定文件。
-用法: python3 push_one_file.py <本地相对路径> ["commit message"]
+"""Update a single file via the GitHub REST API. The token is read from the
+git credential manager, so it never lands on the command line or on disk.
+Avoids rewriting the whole repo - pushes only the specified file.
+Usage: python3 push_one_file.py <local-relative-path> ["commit message"]
 """
 import base64
 import json
@@ -26,7 +27,7 @@ if not local.exists():
     print("file not found:", local)
     sys.exit(1)
 
-# 从 git credential manager 取 token
+# Read the token from the git credential manager
 cred = subprocess.check_output(
     ["git", "credential", "fill"],
     input=b"protocol=https\nhost=github.com\n\n",

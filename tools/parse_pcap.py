@@ -1,13 +1,16 @@
 #!/usr/bin/env python3
-"""解析 tcpdump 抓包(pcap)，按目的 IP 统计每个组播组的包数和字节数。
+"""Parse a tcpdump capture (pcap) and count packets/bytes per destination
+multicast group.
 
-这是最精确的判据：pcap 是真实抓到的数据，不受 curl/timeout 统计失真影响。
-判据：某地址包数 >= MIN_PKTS(默认100) 判有流；仅 1-2 个包通常是 IGMP join，无流。
+This is the most precise criterion: a pcap is real captured data and is not
+affected by curl/timeout accounting distortion.
+Criterion: a group with >= MIN_PKTS (default 100) packets is live; only 1-2
+packets are usually just an IGMP join and mean no stream.
 
-用法:
+Usage:
     python3 parse_pcap.py <capture.pcap> [--network 225.0.4] [--min-pkts 100]
 
-依赖: 仅 Python 标准库。
+Requires: Python standard library only.
 """
 import argparse
 import struct
@@ -17,17 +20,17 @@ from pathlib import Path
 
 
 def main():
-    ap = argparse.ArgumentParser(description="统计 pcap 中的组播组流量")
-    ap.add_argument("pcap", help="tcpdump 抓包文件")
+    ap = argparse.ArgumentParser(description="Count multicast group traffic in a pcap")
+    ap.add_argument("pcap", help="tcpdump capture file")
     ap.add_argument("--network", default="225.0.4",
-                    help="只统计该网段(前三段)的目的地址，默认 225.0.4")
+                    help="only count destinations on this network (first three octets), default 225.0.4")
     ap.add_argument("--min-pkts", type=int, default=100,
-                    help="判为有流的最小包数，默认 100")
+                    help="minimum packets to judge a group as live, default 100")
     args = ap.parse_args()
 
     path = Path(args.pcap)
     if not path.exists():
-        print("文件不存在:", path)
+        print("file not found:", path)
         return 1
     data = path.read_bytes()
     magic = data[:4]
@@ -36,7 +39,7 @@ def main():
     elif magic in (b'\xa1\xb2\xc3\xd4', b'\xa1\xb2\x3c\x4d'):
         endian = '>'
     else:
-        print("未知 pcap magic:", magic.hex())
+        print("unknown pcap magic:", magic.hex())
         return 1
 
     network = struct.unpack(endian + 'I', data[20:24])[0]

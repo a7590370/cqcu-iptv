@@ -1,11 +1,11 @@
 #EXTM3U
-# 这是频道列表示例文件（占位）。cqitv 只负责把组播转成 HTTP，
-# 不内置任何运营商的实际频道地址——请替换成你自己的 m3u。
+# This is a sample playlist file (placeholder). cqitv only converts multicast
+# to HTTP - no real ISP channel addresses are bundled - replace with your own m3u.
 #
-# 格式：#EXTINF:-1,频道名  下一行是 udpxy 的 HTTP 地址
-# 其中 <路由器IP>:4022 对应本插件的 listen/port，
-# 239.1.2.3:1234 换成你运营商的真实组播地址和端口。
+# Format: #EXTINF:-1,channel-name  then the udpxy HTTP URL on the next line
+# where <router-IP>:4022 is this plugin's listen/port,
+# and 239.1.2.3:1234 should be replaced with your ISP's real multicast address and port.
 #
-# 示例：
-#EXTINF:-1,示例频道-高清
+# Example:
+#EXTINF:-1,Example Channel HD
 http://192.168.1.1:4022/udp/239.1.2.3:1234

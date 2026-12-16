@@ -58,7 +58,8 @@ def main():
     print(f"Repo: {repo.get('html_url')}")
 
     # --- upload every tracked file via Contents API ---
-    # core.quotepath=false: 避免中文文件名被转义成 "docs/\346\212..." 导致 API 404
+    # core.quotepath=false: avoid Chinese filenames being escaped as
+    # "docs/\346\212..." which would cause API 404 errors
     files = subprocess.check_output(
         ["git", "-c", "core.quotepath=false", "ls-files", "-z"],
         cwd=ROOT, text=True).split("\0")

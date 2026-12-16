@@ -1,28 +1,29 @@
 #!/usr/bin/env python3
-"""通用 SSH 工具：在光猫/路由器上执行命令、上传文件、后台启动脚本。
+"""Generic SSH tool: run commands, upload files, and start background scripts
+on an ONU/router.
 
-专为 OpenWrt/PonWRT 等精简系统设计，规避以下常见坑：
-  - 无 SFTP      → 用 base64 经 stdin 分块写入
-  - 无 nohup     → 用 ( cmd ) & 脱离
-  - openssl base64 -d 需行尾换行 → 每 76 字符切一块
-  - 无 base64 命令 → 用 openssl base64 -d
+Designed for stripped-down systems like OpenWrt/PonWRT, avoiding these pitfalls:
+  - no SFTP        -> write in chunks via base64 through stdin
+  - no nohup       -> detach with ( cmd ) &
+  - openssl base64 -d needs trailing newlines -> split into 76-char chunks
+  - no base64 command -> use openssl base64 -d
 
-凭据不写死在代码里，从环境变量读取：
-  RT_HOST   设备 IP，默认 192.168.1.1
-  RT_USER   用户名，默认 root
-  RT_PASS   密码（必填，或命令行 --password）
-  RT_PORT   SSH 端口，默认 22
+Credentials are never hardcoded; they come from env vars:
+  RT_HOST   device IP, default 192.168.1.1
+  RT_USER   username, default root
+  RT_PASS   password (required, or pass --password)
+  RT_PORT   SSH port, default 22
 
-用法:
-  export RT_PASS='你的密码'
-  # 执行命令
+Usage:
+  export RT_PASS='your password'
+  # run a command
   python3 rt_exec.py exec 'uname -m; ps | grep udpxy'
-  # 上传本地文件到远端路径
+  # upload a local file to a remote path
   python3 rt_exec.py put ./scan_channels.sh /tmp/scan_channels.sh
-  # 后台启动（自动加 & 脱离）
+  # start in background (auto-adds & to detach)
   python3 rt_exec.py runbg 'sh /tmp/scan_channels.sh' /tmp/scan.log
 
-依赖: pip install paramiko
+Requires: pip install paramiko
 """
 import argparse
 import base64
@@ -32,7 +33,7 @@ import sys
 try:
     import paramiko
 except ImportError:
-    print("缺少 paramiko，请先 pip install paramiko")
+    print("paramiko is missing; run pip install paramiko first")
     sys.exit(1)
 
 HOST = os.environ.get('RT_HOST', '192.168.1.1')
@@ -59,7 +60,7 @@ def put(c, local, remote):
         data = f.read()
     b64 = base64.b64encode(data).decode()
     run(c, f'rm -f {remote}.b64 {remote}')
-    # 每 76 字符一块 + 换行，openssl base64 -d 才能正确解码
+    # 76-char chunks with newlines so openssl base64 -d decodes correctly
     for i in range(0, len(b64), 76):
         chunk = b64[i:i + 76]
         run(c, "printf '%s\\n' '" + chunk + "' >> " + remote + '.b64')
@@ -71,13 +72,13 @@ def put(c, local, remote):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('action', choices=['exec', 'put', 'runbg'])
-    ap.add_argument('target', help='exec: 命令; put: 本地文件; runbg: 命令')
-    ap.add_argument('remote', nargs='?', help='put: 远端路径; runbg: 日志文件')
-    ap.add_argument('--password', default=PASS, help='SSH 密码(不建议明文，用 RT_PASS 环境变量)')
+    ap.add_argument('target', help='exec: command; put: local file; runbg: command')
+    ap.add_argument('remote', nargs='?', help='put: remote path; runbg: log file')
+    ap.add_argument('--password', default=PASS, help='SSH password (avoid plaintext; use the RT_PASS env var)')
     args = ap.parse_args()
 
     if not args.password:
-        print("请设置 RT_PASS 环境变量或 --password")
+        print("set the RT_PASS env var or pass --password")
         return 1
 
     c = connect(args.password)
@@ -89,14 +90,14 @@ def main():
                 print("[stderr]", err, file=sys.stderr)
         elif args.action == 'put':
             if not args.remote:
-                print("put 需要远端路径")
+                print("put needs a remote path")
                 return 1
             put(c, args.target, args.remote)
         elif args.action == 'runbg':
             log = args.remote or '/tmp/scan.log'
             cmd = f'( {args.target} > {log} 2>&1 ) &'
             out, err = run(c, cmd)
-            print("已在后台启动，日志:", log)
+            print("started in background, log:", log)
             print(out, err)
     finally:
         c.close()

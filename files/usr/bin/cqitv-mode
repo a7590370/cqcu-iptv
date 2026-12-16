@@ -52,31 +52,31 @@ status() {
 	local m
 	m="$(get mode)"
 	[ -n "$m" ] || m=router
-	echo "=== ITV 状态 ==="
-	echo "配置模式: $m"
+	echo "=== ITV status ==="
+	echo "configured mode: $m"
 	if [ ! -d "/sys/class/net/$(bridge_name)" ]; then
-		echo "严重: $(bridge_name) 桥不存在！请检查网络配置中 bridge_netdev 对应的桥"
+		echo "CRITICAL: $(bridge_name) bridge missing! Check the bridge mapped to bridge_netdev in the network config"
 		return 1
 	fi
 	if [ -d "/sys/class/net/$(bridge_name)/brif/$(svc_iface)" ]; then
-		echo "$(svc_iface): 在桥内 -> 机顶盒链路通"
+		echo "$(svc_iface): in bridge -> STB link up"
 	else
-		echo "$(svc_iface): 不在桥内 -> 机顶盒链路断"
+		echo "$(svc_iface): not in bridge -> STB link down"
 	fi
 	if [ -d "/sys/class/net/$(pppoe_if)" ]; then
-		echo "$(pppoe_if): 路由器 ITV 拨号在线 -> udpxy 链路通"
+		echo "$(pppoe_if): router ITV dial online -> udpxy link up"
 	else
-		echo "$(pppoe_if): 路由器 ITV 拨号离线"
+		echo "$(pppoe_if): router ITV dial offline"
 	fi
 	if pgrep udpxy >/dev/null 2>&1; then
-		echo "udpxy: 运行中 (端口 $(get port))"
+		echo "udpxy: running (port $(get port))"
 	else
-		echo "udpxy: 未运行"
+		echo "udpxy: stopped"
 	fi
 }
 
 do_stb() {
-	echo ">>> 切换到机顶盒直连模式..."
+	echo ">>> switching to STB-direct mode..."
 	uci set cqitv.main.mode='stb'
 	uci commit cqitv
 	/etc/init.d/cqitv stop
@@ -96,9 +96,9 @@ do_stb() {
 		i=$((i + 1))
 	done
 	if ip link show "$(pppoe_if)" >/dev/null 2>&1; then
-		echo "警告: $(pppoe_if) 仍在，请检查 pppd 进程"
+		echo "WARNING: $(pppoe_if) still present, check the pppd process"
 	else
-		echo "OK: 路由器 ITV 拨号已断，会话已让出"
+		echo "OK: router ITV dial released, session yielded"
 	fi
 	# Bridge layout for STB: svc back in bridge (delete + add_list is the
 	# correct UCI list rewrite; never set a quoted list string).
@@ -114,17 +114,17 @@ do_stb() {
 	ifup "$(get bridge_netdev)" 2>/dev/null || ifup luci_iptv 2>/dev/null
 	sleep 2
 	if ip link show "$(svc_iface)" 2>/dev/null | grep -q master; then
-		echo "OK: $(svc_iface) 已回桥"
+		echo "OK: $(svc_iface) back in bridge"
 	else
 		ip link set "$(svc_iface)" master "$(bridge_name)" 2>/dev/null
-		echo "OK(兜底): 已手动将 $(svc_iface) 塞回桥"
+		echo "OK (fallback): manually re-added $(svc_iface) to bridge"
 	fi
-	echo "请重启机顶盒，等待其拨号（1-2 分钟；若 BRAS 冷却可能需 3-5 分钟）"
+	echo "Reboot the STB and wait for it to dial (1-2 min; 3-5 min if BRAS cooldown)"
 	status
 }
 
 do_router() {
-	echo ">>> 切换到 udpxy 模式..."
+	echo ">>> switching to udpxy mode..."
 	uci set cqitv.main.mode='router'
 	uci commit cqitv
 	/etc/init.d/cqitv stop
@@ -145,11 +145,11 @@ do_router() {
 	uci commit network
 	brctl delif "$(bridge_name)" "$(svc_iface)" 2>/dev/null
 	ifup "$netif"
-	echo "等待 ITV PPPoE 拨号..."
+	echo "waiting for ITV PPPoE dial..."
 	sleep 8
 	/etc/init.d/cqitv restart
 	logger -t cqitv "mode=router: ITV dial + udpxy restored"
-	echo "OK: 已恢复"
+	echo "OK: restored"
 	status
 }
 
@@ -181,5 +181,5 @@ case "$1" in
 	router|udpxy)  do_router ;;
 	status|"")     status ;;
 	watchdog)      do_watchdog ;;
-	*) echo "用法: cqitv-mode stb|router|status|watchdog"; exit 1 ;;
+	*) echo "usage: cqitv-mode stb|router|status|watchdog"; exit 1 ;;
 esac

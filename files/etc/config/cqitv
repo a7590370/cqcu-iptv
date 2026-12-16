@@ -8,19 +8,23 @@ config cqitv 'main'
 	option clients '10'
 	option igmp_version '2'
 	option playlist '1'
-	# udpxy 组播订阅续订周期(秒)。运营商组播成员资格通常 ~4.5 分钟过期，
-	# 长时间观看会中途断流；55s 远小于该窗口，可保持长连接不断。默认 55。
+	# udpxy multicast membership renewal interval (seconds). ISP multicast
+	# membership usually expires in ~4.5 min, so a long stream would stall;
+	# 55s is well under that window and keeps the connection alive. Default 55.
 	option mc_renew '55'
 
-	# ---- 拓扑参数：按你的实际网络修改 ----
-	# 机顶盒 MAC：路由器代拨 ITV 时需要克隆它（BRAS 按 MAC 绑定会话）。
-	# 留空时会尝试沿用 network.<svc_netdev>.macaddr；两处都空则拨号可能失败。
+	# ---- Topology: adjust to your actual network ----
+	# STB MAC: clone it when the router dials ITV (BRAS binds session by MAC).
+	# If left empty, network.<svc_netdev>.macaddr is inherited; if both are
+	# empty, dialing may fail.
 	option stb_mac ''
-	# ITV VLAN 子接口（PPPoE 拨号口）/ 组播 VLAN 子接口 / ITV 桥 / 接机顶盒的 LAN 口
+	# ITV VLAN sub-interface (PPPoE dial) / multicast VLAN sub-interface /
+	# ITV bridge / LAN port connected to the STB
 	option svc_iface 'ct-iptv-svc'
 	option mc_iface 'ct-iptv-mc'
 	option bridge 'br-iptv'
 	option stb_port 'lan2'
-	# /etc/config/network 里对应的设备段名（插件会改写它们的 ports/macaddr）
+	# Device section names in /etc/config/network (the plugin rewrites their
+	# ports/macaddr)
 	option svc_netdev 'luci_iptv_service_vlan'
 	option bridge_netdev 'luci_iptv_bridge'
