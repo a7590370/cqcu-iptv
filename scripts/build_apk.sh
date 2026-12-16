@@ -91,32 +91,45 @@ cat > "$BUILD/pre-deinstall" <<'EOF'
 EOF
 chmod 755 "$BUILD/pre-deinstall"
 
-# -- Build the v3 package ----------------------------------------------------
+# -- Build the v3 package (signed at creation time) --------------------------
+# Signing is done via mkpkg's --sign-key generation option rather than a
+# separate `apk adbsign` pass: the latter recompresses in place and, on some
+# apk-tools 3.x builds, can drop the data segment when rewriting.
 rm -f "$OUT"
-apk mkpkg \
-    -F "$BUILD" \
-    -I "name:$PKG" \
-    -I "version:$VERSION" \
-    -I "arch:$ARCH" \
-    -I "depends:libc" \
-    -I "description:ITV multicast-to-HTTP helper (IGMPv2 + udpxy on PPPoE); dual-mode, watchdog self-healing, LuCI page" \
-    -I "maintainer:cqcu-iptv contributors" \
-    -I "license:MIT" \
-    -I "url:https://github.com/a7590370/cqcu-iptv" \
-    -I "origin:$PKG" \
-    -s "post-install:$BUILD/post-install" \
-    -s "pre-deinstall:$BUILD/pre-deinstall" \
-    -o "$OUT"
-
-echo "built: $OUT ($(wc -c < "$OUT") bytes, unsigned)"
-
-# -- Sign --------------------------------------------------------------------
 if [ -n "$SIGN_KEY" ] && [ -s "$SIGN_KEY" ]; then
-    apk adbsign --sign-key "$SIGN_KEY" "$OUT"
-    echo "signed: $OUT"
+    apk mkpkg --sign-key "$SIGN_KEY" \
+        -F "$BUILD" \
+        -I "name:$PKG" \
+        -I "version:$VERSION" \
+        -I "arch:$ARCH" \
+        -I "depends:libc" \
+        -I "description:ITV multicast-to-HTTP helper (IGMPv2 + udpxy on PPPoE); dual-mode, watchdog self-healing, LuCI page" \
+        -I "maintainer:cqcu-iptv contributors" \
+        -I "license:MIT" \
+        -I "url:https://github.com/a7590370/cqcu-iptv" \
+        -I "origin:$PKG" \
+        -s "post-install:$BUILD/post-install" \
+        -s "pre-deinstall:$BUILD/pre-deinstall" \
+        -o "$OUT"
+    echo "built + signed: $OUT"
 else
+    apk mkpkg \
+        -F "$BUILD" \
+        -I "name:$PKG" \
+        -I "version:$VERSION" \
+        -I "arch:$ARCH" \
+        -I "depends:libc" \
+        -I "description:ITV multicast-to-HTTP helper (IGMPv2 + udpxy on PPPoE); dual-mode, watchdog self-healing, LuCI page" \
+        -I "maintainer:cqcu-iptv contributors" \
+        -I "license:MIT" \
+        -I "url:https://github.com/a7590370/cqcu-iptv" \
+        -I "origin:$PKG" \
+        -s "post-install:$BUILD/post-install" \
+        -s "pre-deinstall:$BUILD/pre-deinstall" \
+        -o "$OUT"
     echo "NOTE: no signing key - package is UNSIGNED (install with --allow-untrusted)"
 fi
 
+echo "done: $OUT ($(wc -c < "$OUT") bytes)"
+
 rm -rf "$BUILD"
-echo "done: $OUT"
