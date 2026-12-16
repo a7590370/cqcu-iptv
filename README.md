@@ -45,7 +45,32 @@ $ curl -s -o /dev/null -w '%{http_code} %{size_download}\n' \
 
 ## 安装
 
-### 方式 0：直接装 IPK（最快，aarch64_cortex-a53）
+### 方式 0a：新固件（apk 包管理，aarch64_cortex-a53）
+
+QWRT / OpenWrt 新版已全面转向 `apk`，旧的 `.ipk` 无法用 `opkg` 安装。Releases 的 `v1.0-apk` 提供了**已签名**的 apk-tools v3 包 `cqitv-1.0-r1.apk`（含 udpxy 二进制），由 GitHub Actions 用 Alpine 容器自动构建签名：
+
+**直接下载**：https://github.com/a7590370/cqcu-iptv/releases/download/v1.0-apk/cqitv-1.0-r1.apk
+
+安装前先把本项目的**签名公钥**装到设备（这样以后升级本项目的包都能通过签名校验）：
+
+```bash
+# 在光猫上执行
+mkdir -p /etc/apk/keys
+wget -O /etc/apk/keys/cqcu-iptv.rsa.pub \
+  https://raw.githubusercontent.com/a7590370/cqcu-iptv/main/keys/cqcu-iptv.rsa.pub
+# 传到 /tmp 后安装
+scp cqitv-1.0-r1.apk root@192.168.1.1:/tmp/
+ssh root@192.168.1.1
+apk add /tmp/cqitv-1.0-r1.apk
+```
+
+> 若临时只想验证、不想装公钥：`apk add --allow-untrusted /tmp/cqitv-1.0-r1.apk`。
+
+apk 包会在安装后自动启用开机自启并启动服务。装完仍需按下面的「配置」章节填你的 ITV 拨号参数。频道表 `/etc/config/cqitv` 与 `/usr/share/cqitv/cqitv.m3u` 已声明为配置文件，升级时会保留你自己改过的版本。
+
+> 想自己重新构建签名 apk：`scripts/build_apk.sh` 需在 Alpine 3.23+ 容器里跑（用到 `apk mkpkg` / `--sign-key`）；私钥通过环境变量 `APK_SIGNING_KEY` 或本地 `keys/cqcu-iptv.rsa` 提供，私钥不入库。`.github/workflows/build-apk.yml` 是现成的 CI 配置。
+
+### 方式 0：直接装 IPK（老固件 / opkg，aarch64_cortex-a53）
 
 Releases 页提供了预编译的 `cqitv_1.0-1_aarch64_cortex-a53.ipk`（含 udpxy 二进制），适用于 `aarch64_cortex-a53` 架构的 OpenWrt / PonWRT 光猫路由一体机：
 
