@@ -96,6 +96,16 @@ sh install.sh            # 安装或升级（现有配置/频道表自动保留�
 
 安装器只负责装文件、启用自启、加 watchdog 定时任务——**不会写任何账号密码**。
 
+> **新固件改用 `apk` 包管理（如转向 apk 的 QWRT/OpenWrt）**：旧的 `.ipk` 无法用 `opkg` 安装，且离线包不依赖包管理器，因此**新固件直接用上面的离线包方式安装即可**（`tar` 解压 + `install.sh`，与包管理器无关）。`.ipk` 仍保留在 Releases 供老固件使用，两种安装包并存。
+
+固件升级后插件脚本会丢失，可配合 `scripts/cqitv_reinstall.py` 一键重装（上传离线包 → 校验 → 恢复配置 → 验证拉流）。该脚本凭据走环境变量（`RT_PASS` 等），不保存密码：
+
+```bash
+export RT_PASS='设备SSH密码' RT_HOST='192.168.1.1'
+export CQITV_LOCAL_DIR='/path/to/cqcu-itv'   # 内含 cqitv-offline-full.tar.gz 与本地 cqitv_local.conf
+python3 scripts/cqitv_reinstall.py --verify-only   # 只读验证
+```
+
 ---
 
 ## 配置
@@ -177,6 +187,15 @@ curl -s http://192.168.1.1:4022/status        # udpxy 状态页
 | 频道列表 404 | `playlist` 开关没开，或 `/usr/share/cqitv/cqitv.m3u` 不存在 |
 | 开机后不自动起 | `/etc/init.d/cqitv enabled` 确认自启；cron 里有没有 watchdog 条目 |
 | 升级固件后失效 | 重新跑 `sh install.sh`（会自动保留现有配置/频道表，覆盖旧代码前先备份到 `/usr/share/cqitv/backup/`）；确认 `/etc/config/network` 的 ITV 配置还在，再检查 `playlist` 开关 |
+| 看几分钟就卡住，要重选频道才恢复 | 多为**播放器 App**停止读取 HTTP 流，不是插件问题。先换一个通用播放器（VLC / nPlayer / 观屿TV 等）验证；判定方法见下方「长流中断排查」 |
+
+**长流中断排查（"看一会断"）**：这类现象设备侧通常是好的，别急着改插件。按顺序确认：
+
+1. **设备侧**：`curl -s -o /dev/null -w '%{http_code} %{size_download}\n' http://<光猫IP>:4022/udp/<组播地址>:7980` 能返回大量字节即正常；`/tmp/cqitv-udpxy.log` 里每隔 `mc_renew` 秒有 `[DROP]`+`[ADD]` 续订即正常。
+2. **手机到路由器**：`netstat -anp | grep 4022`，若连接卡在 `FIN_WAIT1` 且 `Send-Q` 堆积到几百 KB，说明是**客户端不再读数据**，udpxy 写超时后主动断开——这是 App 的行为。
+3. **换播放器复现**：同一个流用另一个 App 能稳定看，即可确诊为原播放器的实现问题，与 IPTV 部署无关。
+
+插件已用 `-M 55`（`option mc_renew`）定期续订组播成员资格，避免运营商 ~4.5 分钟的成员过期导致长流中断；如你的运营商窗口更短，可调小该值。
 
 关键诊断命令：
 
@@ -237,8 +256,10 @@ python3 tools/parse_pcap.py scan.pcap                                        # �
 ## 已知限制
 
 - **双模互斥**：机顶盒和 udpxy 共用一条 ITV 会话，不能同时看
-- **带宽**：4K 频道单路码率很高，同时开多路可能顶满 ITV 线路带宽导致花屏；udpxy 的 `-c` 只是连接数上限，不是带宽
+- **带宽**：4K 频道单路码率很高（约 38 Mbps），百兆 ITV 口最多同时 2 路，第 3 路会掉速花屏；udpxy 的 `-c` 只是连接数上限，不是带宽
+- **上行限制**：在外用 VPN 看高码率频道受家里宽带**上行**限制（千兆宽带的测速通常是下行，上行可能只有几十 Mbps），单路 4K 就可能喂不饱；外网建议看高清，4K 留内网
 - **仅内网**：udpxy 地址是光猫 LAN 口 IP，出门在外看不了（要外网看需另配 VPN/反向代理，本项目不涉及）
+- **播放器差异**：部分 App（尤其带自己转码/缓存层的"影视"类客户端）播 HTTP 流几分钟后停止读取导致卡断，换通用播放器即可。这与本插件无关，详见「排错 - 长流中断排查」
 - **运营商/设备差异**：VLAN / MAC 绑定 / IGMP 行为各家不同，本项目按常见 PonWRT / OpenWrt 光猫一体机（`pon0` 上行口）的拓扑实现，不同运营商或机型可能需要调整参数
 
 ---

@@ -8,6 +8,9 @@ config cqitv 'main'
 	option clients '10'
 	option igmp_version '2'
 	option playlist '1'
+	# udpxy 组播订阅续订周期(秒)。运营商组播成员资格通常 ~4.5 分钟过期，
+	# 长时间观看会中途断流；55s 远小于该窗口，可保持长连接不断。默认 55。
+	option mc_renew '55'
 
 	# ---- 拓扑参数：按你的实际网络修改 ----
 	# 机顶盒 MAC：路由器代拨 ITV 时需要克隆它（BRAS 按 MAC 绑定会话）。

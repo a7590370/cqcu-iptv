@@ -92,12 +92,13 @@ cq_start() {
 		return 0
 	fi
 
-	local port listen iface clients igmp_ver
+	local port listen iface clients igmp_ver mc_renew
 	port="$(cq_get port)"
 	listen="$(cq_get listen)"
 	iface="$(cq_get iface)"
 	clients="$(cq_get clients)"
 	igmp_ver="$(cq_get igmp_version)"
+	mc_renew="$(cq_get mc_renew)"
 
 	# Safety net: a bridged svc swallows PADO replies (pppd cannot see them).
 	# Ensure the PPPoE device is out of the bridge and repair the UCI port
@@ -123,6 +124,10 @@ cq_start() {
 	[ -n "$iface" ] || iface=pppoe-iptv
 	[ -n "$clients" ] || clients=10
 	[ -n "$igmp_ver" ] || igmp_ver=2
+	# Periodically renew the IGMP subscription so long-running streams
+	# (e.g. Feiniu/FnOS live TV) don't stop when the operator's ~4.5min
+	# multicast membership expires. 55s is safely below that window.
+	[ -n "$mc_renew" ] || mc_renew=55
 
 	# Wait for the PPPoE interface to exist (hotplug also retries this).
 	local i=0
@@ -165,8 +170,8 @@ cq_start() {
 
 	killall udpxy 2>/dev/null
 	sleep 1
-	"$udpxy_bin" -a "$listen" -p "$port" -m "$iface" -c "$clients" -l /tmp/cqitv-udpxy.log
-	logger -t cqitv "udpxy started: $listen:$port iface=$iface igmpv=$igmp_ver clients=$clients"
+	"$udpxy_bin" -a "$listen" -p "$port" -m "$iface" -c "$clients" -M "$mc_renew" -l /tmp/cqitv-udpxy.log
+	logger -t cqitv "udpxy started: $listen:$port iface=$iface igmpv=$igmp_ver clients=$clients mc_renew=${mc_renew}s"
 }
 
 cq_stop() {
