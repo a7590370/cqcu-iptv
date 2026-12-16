@@ -94,12 +94,16 @@ cd cqitv-offline
 sh install.sh            # 安装或升级（现有配置/频道表自动保留，插件代码覆盖前会备份）
 ```
 
+安装器只负责装文件、启用自启、加 watchdog 定时任务——**不会写任何账号密码**。
+
+> **新固件改用 `apk` 包管理（如转向 apk 的 QWRT/OpenWrt）**：旧的 `.ipk` 无法用 `opkg` 安装，且离线包不依赖包管理器，因此**新固件直接用上面的离线包方式安装即可**（`tar` 解压 + `install.sh`，与包管理器无关）。`.ipk` 仍保留在 Releases 供老固件使用，两种安装包并存。
+
 固件升级后插件脚本会丢失，可配合 `scripts/cqitv_reinstall.py` 一键重装（上传离线包 → 校验 → 恢复配置 → 验证拉流）。该脚本凭据走环境变量（`RT_PASS` 等），不保存密码：
 
 ```bash
-export RT_PASS='设备SSH密码' RT_HOST='192.168.1.1'
-export CQITV_LOCAL_DIR='/path/to/cqcu-itv'   # 内含 cqitv-offline-full.tar.gz 与本地 cqitv_local.conf
-python3 scripts/cqitv_reinstall.py --verify-only   # 只读验证
+export RT_PASS='<router-ssh-password>' RT_HOST='192.168.1.1'
+export CQITV_LOCAL_DIR='/path/to/cqcu-itv'
+python3 scripts/cqitv_reinstall.py --verify-only
 ```
 
 ---
