@@ -1,7 +1,8 @@
-# 离线包构建产物（含 udpxy 二进制和 tar.gz，不入库）
+# 离线包构建产物（tar.gz 不入库）
 cqitv-offline.tar.gz
-scripts/udpxy
 *.tar.gz
+# scripts/udpxy IS committed: needed by CI to build the apk package
+
 
 # 本地真实凭据 / 频道表（切勿提交）
 config.network
