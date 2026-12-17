@@ -172,7 +172,7 @@ config cqitv 'main'
 
 ### 3. 频道列表（可选）
 
-`playlist=1` 时，把你的 m3u 放到 `/usr/share/cqitv/cqitv.m3u`，插件会发布到 `/www/cqitv.m3u`，局域网可访问 `http://光猫IP/cqitv.m3u`。仓库里只放了一个**格式示例**，不含真实频道——你的频道地址要从运营商渠道自己获取。
+`playlist=1` 时，把你的 m3u 放到 `/usr/share/cqitv/cqitv.m3u`，插件会在 `/www/cqitv.m3u` **不存在时**才用它生成一份发布副本，局域网可访问 `http://光猫IP/cqitv.m3u`。已经放在 `/www/cqitv.m3u` 的真实频道表不会被覆盖（重启、重装、升级都不会）；三处安装包也都不再打 `/www` 占位副本，只带 `/usr/share` 的格式示例。仓库里只放了一个**格式示例**，不含真实频道——你的频道地址要从运营商渠道自己获取。
 
 格式：
 
@@ -244,7 +244,7 @@ cqcu-iptv/
     etc/hotplug.d/iface/99-cqitv ITV 口 ifup 时重启
     usr/bin/cqitv-mode           模式切换 + 状态 + watchdog
     usr/lib/lua/luci/...         LuCI 页面（控制器 + CBI）
-    www/cqitv.m3u                频道列表格式示例（占位）
+    www/cqitv.m3u                频道列表格式示例（仅作为 /usr/share 种子的来源）
   scripts/
     install.sh                   离线安装器（不含凭据）
     make_offline_package.sh      生成离线包

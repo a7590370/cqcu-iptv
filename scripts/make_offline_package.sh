@@ -16,7 +16,7 @@ mkdir -p "$PKG/files/etc/config" "$PKG/files/etc/init.d" \
          "$PKG/files/etc/hotplug.d/iface" "$PKG/files/usr/bin" \
          "$PKG/files/usr/share/cqitv" \
          "$PKG/files/usr/lib/lua/luci/controller" \
-         "$PKG/files/usr/lib/lua/luci/model/cbi" "$PKG/files/www"
+         "$PKG/files/usr/lib/lua/luci/model/cbi"
 
 cp "$ROOT/files/etc/config/cqitv"                          "$PKG/files/etc/config/"
 cp "$ROOT/files/etc/init.d/cqitv"                         "$PKG/files/etc/init.d/"
@@ -24,7 +24,6 @@ cp "$ROOT/files/etc/hotplug.d/iface/99-cqitv"             "$PKG/files/etc/hotplu
 cp "$ROOT/files/usr/bin/cqitv-mode"                       "$PKG/files/usr/bin/"
 cp "$ROOT/files/usr/lib/lua/luci/controller/cqitv.lua"    "$PKG/files/usr/lib/lua/luci/controller/"
 cp "$ROOT/files/usr/lib/lua/luci/model/cbi/cqitv.lua"     "$PKG/files/usr/lib/lua/luci/model/cbi/"
-cp "$ROOT/files/www/cqitv.m3u"                            "$PKG/files/www/"
 cp "$ROOT/files/www/cqitv.m3u"                            "$PKG/files/usr/share/cqitv/cqitv.m3u"
 
 if [ -f "$HERE/udpxy" ]; then

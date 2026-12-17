@@ -33,7 +33,6 @@ Priority: optional
 Conffiles:
  /etc/config/cqitv
  /usr/share/cqitv/cqitv.m3u
- /www/cqitv.m3u
 Description: ITV multicast-to-HTTP helper (IGMPv2 + udpxy on PPPoE)
  Wraps udpxy for PPPoE-encapsulated IPTV multicast. Provides IGMPv2 forcing,
  STB-direct / router(udpxy) dual mode, watchdog self-healing, and a LuCI page.
@@ -49,7 +48,6 @@ FILES = [
     ("files/usr/lib/lua/luci/controller/cqitv.lua", "usr/lib/lua/luci/controller/cqitv.lua", 0o644),
     ("files/usr/lib/lua/luci/model/cbi/cqitv.lua",  "usr/lib/lua/luci/model/cbi/cqitv.lua", 0o644),
     ("files/www/cqitv.m3u",                       "usr/share/cqitv/cqitv.m3u",       0o644),
-    ("files/www/cqitv.m3u",                       "www/cqitv.m3u",                    0o644),
     ("scripts/udpxy",                             "usr/bin/udpxy",                    0o755),
 ]
 

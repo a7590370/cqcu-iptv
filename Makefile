@@ -45,7 +45,6 @@ define Package/cqitv/install
 	$(INSTALL_BIN) ./files/etc/hotplug.d/iface/99-cqitv $(1)/etc/hotplug.d/iface/99-cqitv
 	$(INSTALL_BIN) ./files/usr/bin/cqitv-mode $(1)/usr/bin/cqitv-mode
 	$(INSTALL_DATA) ./files/www/cqitv.m3u $(1)/usr/share/cqitv/cqitv.m3u
-	$(INSTALL_DATA) ./files/www/cqitv.m3u $(1)/www/cqitv.m3u
 	$(INSTALL_DATA) ./files/usr/lib/lua/luci/controller/cqitv.lua $(1)/usr/lib/lua/luci/controller/cqitv.lua
 	$(INSTALL_DATA) ./files/usr/lib/lua/luci/model/cbi/cqitv.lua $(1)/usr/lib/lua/luci/model/cbi/cqitv.lua
 endef

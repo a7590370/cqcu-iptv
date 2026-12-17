@@ -156,10 +156,14 @@ cq_start() {
 	iptables -C INPUT -p igmp -j ACCEPT 2>/dev/null || iptables -I INPUT -p igmp -j ACCEPT
 	iptables -C INPUT -d 224.0.0.0/4 -j ACCEPT 2>/dev/null || iptables -I INPUT -d 224.0.0.0/4 -j ACCEPT
 
-	# Publish or hide the channel list at /www/cqitv.m3u
+	# Publish or hide the channel list at /www/cqitv.m3u.
+	# Only seed the published copy when it is missing: never overwrite a
+	# user-supplied real channel table on service restart / package install.
 	mkdir -p /usr/share/cqitv /www
 	if [ "$(cq_get playlist)" = "1" ]; then
-		[ -f /usr/share/cqitv/cqitv.m3u ] && cp /usr/share/cqitv/cqitv.m3u /www/cqitv.m3u
+		if [ ! -f /www/cqitv.m3u ] && [ -f /usr/share/cqitv/cqitv.m3u ]; then
+			cp /usr/share/cqitv/cqitv.m3u /www/cqitv.m3u
+		fi
 	else
 		rm -f /www/cqitv.m3u
 	fi

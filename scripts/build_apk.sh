@@ -66,7 +66,6 @@ copy files/usr/bin/cqitv-mode                  usr/bin/cqitv-mode
 copy files/usr/lib/lua/luci/controller/cqitv.lua usr/lib/lua/luci/controller/cqitv.lua
 copy files/usr/lib/lua/luci/model/cbi/cqitv.lua  usr/lib/lua/luci/model/cbi/cqitv.lua
 copy files/www/cqitv.m3u                       usr/share/cqitv/cqitv.m3u
-copy files/www/cqitv.m3u                       www/cqitv.m3u
 copy scripts/udpxy                             usr/bin/udpxy
 
 chmod 755 "$BUILD/etc/init.d/cqitv" \
