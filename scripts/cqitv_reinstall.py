@@ -394,7 +394,8 @@ def main():
             "cd /tmp && rm -rf cqitv-offline && "
             "tar xzf cqitv-offline-full.tar.gz && "
             "cd cqitv-offline && "
-            "echo 'channels in package:' $(grep -c '^#EXTINF' files/www/cqitv.m3u) && "
+            "echo 'channels in package:' $(grep -c '^#EXTINF' files/usr/share/cqitv/cqitv.m3u "
+            "2>/dev/null || echo 0) && "
             "sh install.sh", timeout=180)
         print(out, end="")
         if err.strip():

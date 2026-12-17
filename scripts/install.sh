@@ -91,13 +91,24 @@ backup_then_copy "$FILES/etc/hotplug.d/iface/99-cqitv" /etc/hotplug.d/iface/99-c
 backup_then_copy "$FILES/usr/bin/cqitv-mode" /usr/bin/cqitv-mode
 backup_then_copy "$FILES/usr/lib/lua/luci/controller/cqitv.lua" /usr/lib/lua/luci/controller/cqitv.lua
 backup_then_copy "$FILES/usr/lib/lua/luci/model/cbi/cqitv.lua" /usr/lib/lua/luci/model/cbi/cqitv.lua
-# Only install the placeholder playlist on a fresh install. Never overwrite an
+# Only install the seed playlist on a fresh install. Never overwrite an
 # existing channel list — that would destroy the user's real 200+ channel table
 # on reinstall/firmware upgrade (a past bug). Keep theirs if present.
+# The seed lives at files/usr/share/cqitv/cqitv.m3u in the offline bundle and
+# at files/www/cqitv.m3u in the source tree; accept both layouts.
+SEED_SRC=""
+if [ -f "$FILES/usr/share/cqitv/cqitv.m3u" ]; then
+	SEED_SRC="$FILES/usr/share/cqitv/cqitv.m3u"
+elif [ -f "$FILES/www/cqitv.m3u" ]; then
+	SEED_SRC="$FILES/www/cqitv.m3u"
+fi
 if [ -f /usr/share/cqitv/cqitv.m3u ]; then
 	echo "Kept existing playlist /usr/share/cqitv/cqitv.m3u (not overwritten)"
+elif [ -n "$SEED_SRC" ]; then
+	cp "$SEED_SRC" /usr/share/cqitv/cqitv.m3u
+	echo "Installed seed playlist: $(grep -c '^#EXTINF' /usr/share/cqitv/cqitv.m3u) channels"
 else
-	cp "$FILES/www/cqitv.m3u" /usr/share/cqitv/cqitv.m3u
+	echo "WARNING: no playlist seed found in bundle"
 fi
 
 # --- keep /etc/iptv.nft across firmware upgrades (firewall bridge rules) ---
