@@ -13,7 +13,7 @@
    ZTE IPTV page shipped with QWRT: hero header, three navigation
    cards with live status pills, per-tab status tiles and form maps. */
 
-var CSS_ID = 'cqitv-css-v1';
+var CSS_ID = 'cqitv-css-v2';
 
 function ensureStylesheet() {
 	if (typeof document === 'undefined' || document.getElementById(CSS_ID))
@@ -21,7 +21,7 @@ function ensureStylesheet() {
 	var link = document.createElement('link');
 	link.id = CSS_ID;
 	link.rel = 'stylesheet';
-	link.href = L.resource('cqitv/cqitv.css') + '?v=1';
+	link.href = L.resource('cqitv/cqitv.css') + '?v=2';
 	document.head.appendChild(link);
 }
 
@@ -117,6 +117,109 @@ function parseM3U(text) {
 	return res;
 }
 
+/* ---------- playlist converter (m3u/txt groupcast -> HTTP unicast) ---------- */
+
+/* Convert one stream URL. pathPrefix: 'rtp' | 'udp' | 'rtp/udp'.
+   Multicast rtp/udp URLs become http://base/<prefix>/239.x.x.x:port
+   (optionally keeping/adding an ?fcc= query), rtsp URLs become
+   http://base/rtsp/<rest> when rtsp proxying is requested. */
+function convertSingleStreamUrl(rawUrl, baseUrl, pathPrefix, fallbackFcc, convertRtsp) {
+	var u = String(rawUrl || '').trim();
+	if (!u)
+		return { url: u, changed: false, kind: 'other' };
+	var base = String(baseUrl || '').trim().replace(/\/+$/, '');
+	if (!base)
+		return { url: u, changed: false, kind: 'other' };
+	var mcast = u.match(/^(rtp|udp):\/\/(?:@)?([0-9]{1,3}(?:\.[0-9]{1,3}){3}:[0-9]{1,5})(?:\/)?(\?[^\s"']*)?$/i);
+	if (mcast) {
+		var addrPort = mcast[2];
+		var rawQuery = mcast[3] ? mcast[3].slice(1) : '';
+		var params = [], hasFcc = false;
+		if (rawQuery) {
+			rawQuery.split('&').forEach(function(kv) {
+				if (!kv) return;
+				if (/^fcc=/i.test(kv)) hasFcc = true;
+				params.push(kv);
+			});
+		}
+		if (!hasFcc && fallbackFcc)
+			params.push('fcc=' + fallbackFcc);
+		var out = base + '/' + pathPrefix + '/' + addrPort + (params.length ? ('?' + params.join('&')) : '');
+		return { url: out, changed: true, kind: 'mcast' };
+	}
+	if (convertRtsp && /^rtsp:\/\//i.test(u)) {
+		return { url: base + '/rtsp/' + u.replace(/^rtsp:\/\//i, ''), changed: true, kind: 'rtsp' };
+	}
+	return { url: u, changed: false, kind: 'other' };
+}
+
+/* Batch-convert a pasted playlist. Accepts a full #EXTM3U file or a plain
+   TXT list of "channel name,rtp://239.x.x.x:port" lines (with optional
+   "group,#genre#" separators). Returns the converted M3U text plus counters. */
+function convertPlaylistBatch(rawText, opts) {
+	var text = String(rawText || '').replace(/\r\n/g, '\n').replace(/\r/g, '\n');
+	var lines = text.split('\n');
+	var baseUrl = opts.baseUrl || '';
+	var pathPrefix = opts.pathPrefix || 'rtp';
+	var fallbackFcc = (opts.fallbackFcc || '').trim();
+	var convertRtsp = opts.convertRtsp !== false;
+	var isExtM3u = /^\s*#EXTM3U/im.test(text) || /^\s*#EXTINF/im.test(text);
+	var outLines = [], mcastCount = 0, rtspCount = 0, currentGroup = 'IPTV';
+	var countConv = function(conv) {
+		if (!conv.changed) return;
+		if (conv.kind === 'mcast') mcastCount++;
+		else if (conv.kind === 'rtsp') rtspCount++;
+	};
+	if (isExtM3u) {
+		lines.forEach(function(line) {
+			var trimmed = line.trim();
+			if (!trimmed) { outLines.push(''); return; }
+			if (trimmed.charAt(0) === '#') {
+				if (convertRtsp && /catchup-source="/i.test(line)) {
+					line = line.replace(/catchup-source="([^"]+)"/ig, function(full, innerUrl) {
+						var r = convertSingleStreamUrl(innerUrl, baseUrl, pathPrefix, '', true);
+						if (r.changed) { rtspCount++; return 'catchup-source="' + r.url + '"'; }
+						return full;
+					});
+				}
+				outLines.push(line);
+				return;
+			}
+			var conv = convertSingleStreamUrl(trimmed, baseUrl, pathPrefix, fallbackFcc, convertRtsp);
+			countConv(conv);
+			outLines.push(conv.url);
+		});
+	} else {
+		outLines.push('#EXTM3U');
+		lines.forEach(function(line) {
+			var trimmed = line.trim();
+			if (!trimmed) return;
+			if (/,#genre#/i.test(trimmed)) {
+				currentGroup = trimmed.split(',')[0].trim() || 'IPTV';
+				return;
+			}
+			var commaIdx = trimmed.indexOf(',');
+			if (commaIdx > 0 && /:\/\//.test(trimmed.slice(commaIdx + 1))) {
+				var chName = trimmed.slice(0, commaIdx).trim();
+				var conv = convertSingleStreamUrl(trimmed.slice(commaIdx + 1).trim(), baseUrl, pathPrefix, fallbackFcc, convertRtsp);
+				countConv(conv);
+				outLines.push('#EXTINF:-1 group-title="' + currentGroup.replace(/"/g, '') + '",' + chName);
+				outLines.push(conv.url);
+				return;
+			}
+			var single = convertSingleStreamUrl(trimmed, baseUrl, pathPrefix, fallbackFcc, convertRtsp);
+			if (single.changed) {
+				countConv(single);
+				outLines.push('#EXTINF:-1 group-title="' + currentGroup + '",CH-' + (mcastCount + rtspCount));
+				outLines.push(single.url);
+			} else {
+				outLines.push(line);
+			}
+		});
+	}
+	return { output: outLines.join('\n').trim() + '\n', mcastCount: mcastCount, rtspCount: rtspCount };
+}
+
 function fetchStatus() {
 	return Promise.all([
 		fs.exec('/usr/bin/cqitv-mode', ['status']).catch(function() { return null; }),
@@ -196,7 +299,6 @@ return view.extend({
 	dialMap: null,
 	udpxyMap: null,
 	playlistMap: null,
-	m3uArea: null,
 	lastBlobUrl: null,
 	busyAction: false,
 	devices: [],
@@ -493,50 +595,183 @@ return view.extend({
 		]);
 	},
 
-	/* ---------- M3U export tool ---------- */
+	/* ---------- M3U / TXT converter tool ---------- */
 	renderM3uTool: function() {
 		var self = this;
-		var area = E('textarea', {
+		var st = self.statusData || {};
+		var port = st.port || uci.get('cqitv', 'main', 'port') || '4022';
+
+		var baseInput = E('input', {
+			'type': 'text', 'class': 'cbi-input-text',
+			'value': getOrigin(port)
+		});
+		var protoSelect = E('select', { 'class': 'cbi-input-select' }, [
+			E('option', { 'value': 'rtp' }, '/rtp/239.x.x.x:port（推荐，rtp2httpd / msd_lite / udpxy 通用）'),
+			E('option', { 'value': 'rtp/udp' }, '/rtp/udp/239.x.x.x:port（兼容部分播放器与服务）'),
+			E('option', { 'value': 'udp' }, '/udp/239.x.x.x:port（udpxy 原生格式）')
+		]);
+		var fccInput = E('input', {
+			'type': 'text', 'class': 'cbi-input-text', 'value': '',
+			'placeholder': _('可选，仅 rtp2httpd / msd_lite 支持 ?fcc=；udpxy 请留空')
+		});
+		var rtspCheck = E('input', { 'type': 'checkbox' });
+
+		var srcArea = E('textarea', {
+			'class': 'cqitv-m3u-textarea',
+			'placeholder': _('在此粘贴组播 M3U 列表或「频道名,rtp://225.0.4.x:端口」文本...')
+		});
+		var dstArea = E('textarea', {
 			'class': 'cqitv-m3u-textarea',
 			'readonly': 'readonly',
-			'placeholder': _('尚无频道表内容')
+			'placeholder': _('点击下方「一键转换为 HTTP 播放列表」后生成可直接导入 APTV / TiviMate / Kodi / VLC 的 M3U 内容...')
 		});
-		self.m3uArea = area;
-		var update = function() {
-			var st = self.statusData;
-			area.value = st ? String(st.m3uText || '') : '';
-		};
-		self._m3uToolUpdate = update;
-		update();
-		var copyBtn = E('button', {
-			'type': 'button', 'class': 'btn cbi-button cbi-button-neutral',
-			'click': function() {
-				if (!area.value)
-					return;
-				area.focus();
-				area.select();
-				if (navigator.clipboard && navigator.clipboard.writeText) {
-					navigator.clipboard.writeText(area.value).then(function() {
-						ui.addTimeLimitedNotification(null, E('p', _('已复制频道表内容到剪贴板。')), 2500, 'notice');
-					});
-				} else {
-					ui.addTimeLimitedNotification(null, E('p', _('已全选频道表内容，可按 Ctrl+C 复制。')), 2500, 'notice');
+		var statSpan = E('span', { 'class': 'cqitv-pill cqitv-pill-muted' }, _('等待输入组播源'));
+
+		var dlLink = E('a', {
+			'class': 'btn cbi-button cbi-button-apply',
+			'download': 'cqitv-unicast.m3u', 'href': '#',
+			'style': 'text-decoration:none;',
+			'click': function(ev) {
+				if (!dstArea.value && srcArea.value && srcArea.value.trim())
+					runConvert();
+				if (!dstArea.value) {
+					ev.preventDefault();
+					ui.addNotification(null, E('p', _('请先粘贴并转换组播列表后再下载。')), 'warning');
 				}
 			}
-		}, _('复制频道表'));
-		var dlLink = E('a', {
-			'class': 'btn cbi-button cbi-button-action',
-			'href': getWebOrigin() + '/cqitv.m3u',
-			'download': 'cqitv.m3u'
 		}, _('下载 .m3u 文件'));
+
+		var updateDownloadBlob = function(content) {
+			if (typeof Blob === 'undefined' || typeof URL === 'undefined' || !URL.createObjectURL)
+				return;
+			if (self.lastBlobUrl)
+				URL.revokeObjectURL(self.lastBlobUrl);
+			var b = new Blob([content], { type: 'text/plain;charset=utf-8' });
+			self.lastBlobUrl = URL.createObjectURL(b);
+			dlLink.setAttribute('href', self.lastBlobUrl);
+		};
+
+		var runConvert = function() {
+			var raw = srcArea.value;
+			if (!raw || !raw.trim()) {
+				ui.addNotification(null, E('p', _('请先粘贴原始组播 M3U 或 TXT 列表，或点击「填入示例源」体验。')), 'warning');
+				return;
+			}
+			var res = convertPlaylistBatch(raw, {
+				baseUrl: baseInput.value,
+				pathPrefix: protoSelect.value,
+				fallbackFcc: fccInput.value,
+				convertRtsp: rtspCheck.checked
+			});
+			dstArea.value = res.output;
+			updateDownloadBlob(res.output);
+			statSpan.className = 'cqitv-pill cqitv-pill-ok';
+			statSpan.textContent = _('已转换 %d 个组播频道 · %d 条 RTSP 回看源').format(res.mcastCount, res.rtspCount);
+		};
+
+		var filePicker = E('label', {
+			'class': 'btn cbi-button cbi-button-neutral',
+			'style': 'margin:0;cursor:pointer;'
+		}, [
+			_('导入本地 .m3u/.txt 文件'),
+			E('input', {
+				'type': 'file', 'accept': '.m3u,.m3u8,.txt',
+				'style': 'display:none;',
+				'change': function(ev) {
+					var f = ev.target.files && ev.target.files[0];
+					if (!f) return;
+					var reader = new FileReader();
+					reader.onload = function(e) {
+						srcArea.value = String(e.target.result || '');
+						runConvert();
+					};
+					reader.readAsText(f, 'UTF-8');
+				}
+			})
+		]);
+
+		var loadPublished = E('button', {
+			'type': 'button', 'class': 'btn cbi-button cbi-button-neutral',
+			'click': function() {
+				var txt = self.statusData ? String(self.statusData.m3uText || '') : '';
+				if (!txt.trim()) {
+					ui.addNotification(null, E('p', _('当前发布目录 /www/cqitv.m3u 暂无内容，请先启用播放列表发布。')), 'warning');
+					return;
+				}
+				srcArea.value = txt;
+				runConvert();
+			}
+		}, _('载入当前发布频道表'));
+
 		return E('div', { 'class': 'cqitv-m3u-box' }, [
-			E('div', { 'class': 'cqitv-header' }, [
+			E('div', { 'class': 'cqitv-header', 'style': 'margin-bottom:2px;' }, [
 				E('div', { 'class': 'cqitv-title-row' }, [
-					E('div', { 'class': 'cqitv-title' }, _('频道表内容导出工具'))
+					E('div', { 'class': 'cqitv-title' }, _('内置 M3U / TXT 组播源一键转 HTTP 导出工具')),
+					statSpan
 				]),
-				E('div', { 'style': 'display:flex;gap:8px;flex-wrap:wrap;' }, [copyBtn, dlLink])
+				E('div', { 'style': 'display:flex;gap:8px;flex-wrap:wrap;' }, [
+					filePicker,
+					E('button', {
+						'type': 'button', 'class': 'btn cbi-button cbi-button-neutral',
+						'click': function() {
+							srcArea.value = '#EXTM3U\n'
+								+ '#EXTINF:-1 group-title="超清",CCTV-1 高清\n'
+								+ 'rtp://225.0.4.74:7980\n'
+								+ '#EXTINF:-1 group-title="超清",重庆卫视高清\n'
+								+ 'udp://@225.0.4.14:7980\n'
+								+ 'CCTV-3,rtp://225.0.4.13:7980\n';
+							runConvert();
+						}
+					}, _('填入示例源'))
+				])
 			]),
-			area
+			E('div', { 'class': 'cqitv-m3u-controls' }, [
+				E('div', { 'class': 'cqitv-m3u-field' }, [
+					E('label', {}, _('路由器单播地址前缀')), baseInput
+				]),
+				E('div', { 'class': 'cqitv-m3u-field' }, [
+					E('label', {}, _('输出路径格式')), protoSelect
+				]),
+				E('div', { 'class': 'cqitv-m3u-field' }, [
+					E('label', {}, _('默认补充 FCC 服务器（可选）')), fccInput
+				])
+			]),
+			E('label', { 'style': 'display:inline-flex;align-items:center;gap:7px;font-size:12.5px;cursor:pointer;' }, [
+				rtspCheck,
+				E('span', {}, _('同时将播放列表与 catchup-source 中的 rtsp:// 回看地址转换为路由器 /rtsp/... 代理路径（需路由器提供 rtsp 代理；udpxy 不支持）'))
+			]),
+			E('div', { 'class': 'cqitv-m3u-panes' }, [
+				E('div', { 'class': 'cqitv-m3u-field' }, [
+					E('label', {}, _('原始组播 M3U 或「频道名,rtp://...」列表')), srcArea
+				]),
+				E('div', { 'class': 'cqitv-m3u-field' }, [
+					E('label', {}, _('转换后 HTTP 直播 M3U 列表')), dstArea
+				])
+			]),
+			E('div', { 'style': 'display:flex;justify-content:flex-end;gap:8px;flex-wrap:wrap;' }, [
+				loadPublished,
+				E('button', {
+					'type': 'button', 'class': 'btn cbi-button cbi-button-action',
+					'click': runConvert
+				}, _('一键转换为 HTTP 播放列表')),
+				E('button', {
+					'type': 'button', 'class': 'btn cbi-button cbi-button-neutral',
+					'click': function() {
+						if (!dstArea.value) runConvert();
+						if (!dstArea.value) return;
+						dstArea.focus();
+						dstArea.select();
+						if (navigator.clipboard && navigator.clipboard.writeText) {
+							navigator.clipboard.writeText(dstArea.value).then(function() {
+								ui.addTimeLimitedNotification(null, E('p', _('已复制转换后的 M3U 列表到剪贴板。')), 2500, 'notice');
+							});
+						} else {
+							ui.addTimeLimitedNotification(null, E('p', _('已全选转换结果，可按 Ctrl+C / Cmd+C 复制。')), 2500, 'notice');
+						}
+					}
+				}, _('复制转换结果')),
+				dlLink
+			])
 		]);
 	},
 
@@ -832,10 +1067,7 @@ return view.extend({
 		this.applyStatusSnapshot(st);
 
 		poll.add(function() {
-			return self.refreshStatus(true).then(function() {
-				if (self._m3uToolUpdate && self.m3uArea)
-					self._m3uToolUpdate();
-			});
+			return self.refreshStatus(true);
 		}, 5);
 
 		return wrap;

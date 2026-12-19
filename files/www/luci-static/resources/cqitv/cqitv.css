@@ -375,6 +375,38 @@ body.dark .cqitv-wrap,
 	padding: 10px 12px;
 }
 
+.cqitv-m3u-controls {
+	display: flex;
+	gap: 12px;
+	flex-wrap: wrap;
+	margin: 10px 0 4px;
+}
+
+.cqitv-m3u-field {
+	flex: 1 1 200px;
+	min-width: 180px;
+	display: flex;
+	flex-direction: column;
+	gap: 4px;
+}
+
+.cqitv-m3u-field > label {
+	font-size: 11.5px;
+	font-weight: 600;
+	color: var(--cq-text-muted);
+}
+
+.cqitv-m3u-panes {
+	display: flex;
+	gap: 12px;
+	flex-wrap: wrap;
+	margin-top: 10px;
+}
+
+.cqitv-m3u-panes .cqitv-m3u-field {
+	flex: 1 1 320px;
+}
+
 /* ---------- footer ---------- */
 .cqitv-footer {
 	font-size: 11.5px;
