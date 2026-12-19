@@ -66,8 +66,6 @@ var ZH_RULES = [
 
 function zhLine(s) {
 	ZH_RULES.forEach(function(r) { s = s.replace(r[0], r[1]); });
-	s = s.replace(/链路通/g, '✔ 链路通').replace(/链路断/g, '✘ 链路断');
-	s = s.replace(/运行中/g, '✔ 运行中').replace(/已停止/g, '✘ 已停止');
 	return s;
 }
 
@@ -494,7 +492,7 @@ return view.extend({
 			sub1.push(E('div', {}, _('network.iptv 接口当前处于 down 状态，可尝试重新拨号')));
 
 		var stbTile = enabled && st.uciMode === 'stb'
-			? (st.stbLink ? _('✔ 机顶盒链路通') : _('✘ 机顶盒链路断（请重启机顶盒）'))
+			? (st.stbLink ? _('机顶盒链路通') : _('机顶盒链路断（请重启机顶盒）'))
 			: _('未使用（当前为 udpxy 单播模式）');
 
 		var btns = [
@@ -584,8 +582,8 @@ return view.extend({
 				E('div', { 'class': 'cqitv-tile' }, [
 					E('div', { 'class': 'cqitv-tile-label' }, _('运行参数')),
 					E('div', { 'class': 'cqitv-tile-main' },
-						enabled ? (st.udpxyOn ? _('✔ 运行中')
-							: (uStb ? _('已停用（机顶盒模式）') : _('✘ 未运行（等待拨号拉起）'))) : _('服务已停用')),
+						enabled ? (st.udpxyOn ? _('运行中')
+							: (uStb ? _('已停用（机顶盒模式）') : _('未运行（等待拨号拉起）'))) : _('服务已停用')),
 					E('div', { 'class': 'cqitv-tile-sub' }, [
 						E('div', {}, _('最大客户端：%s · IGMPv%s').format(st.clients, uci.get('cqitv', 'main', 'igmp_version') || '2')),
 						E('div', {}, _('组播续订间隔：-%s 秒（IGMP 重新加组，防止组播表项老化断流）').format(st.mcRenew))
