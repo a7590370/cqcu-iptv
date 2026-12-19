@@ -220,6 +220,35 @@ function convertPlaylistBatch(rawText, opts) {
 	return { output: outLines.join('\n').trim() + '\n', mcastCount: mcastCount, rtspCount: rtspCount };
 }
 
+/* Reverse the published playlist back into a plain multicast source list:
+   http://host:port/[rtp/][udp|rtp]/addr:port becomes rtp://addr:port.
+   Used to pre-fill the converter with the live channel-table data. */
+function reverseToMcastSource(m3uText) {
+	var text = String(m3uText || '').replace(/^\uFEFF/, '').replace(/\r\n/g, '\n');
+	var out = [], converted = 0, pending = [];
+	text.split('\n').forEach(function(line) {
+		var l = line.trim();
+		if (!l) return;
+		if (l.charAt(0) === '#') {
+			if (/^#EXTINF/i.test(l))
+				pending.push(l);
+			return; /* drop plain comments / #EXTM3U */
+		}
+		var m = l.match(/^https?:\/\/[^\/]+\/(?:rtp\/udp\/|udp\/|rtp\/)([0-9]{1,3}(?:\.[0-9]{1,3}){3}:[0-9]{1,5})(?:\?[^\s]*)?$/i);
+		if (m) {
+			pending.forEach(function(p) { out.push(p); });
+			pending = [];
+			out.push('rtp://' + m[1]);
+			converted++;
+		} else {
+			pending = []; /* non-stream / non-udpxy URL: drop its EXTINF too */
+		}
+	});
+	if (!converted)
+		return '';
+	return out.join('\n') + '\n';
+}
+
 function fetchStatus() {
 	return Promise.all([
 		fs.exec('/usr/bin/cqitv-mode', ['status']).catch(function() { return null; }),
@@ -698,10 +727,22 @@ return view.extend({
 					ui.addNotification(null, E('p', _('当前发布目录 /www/cqitv.m3u 暂无内容，请先启用播放列表发布。')), 'warning');
 					return;
 				}
-				srcArea.value = txt;
+				var src = reverseToMcastSource(txt) || txt;
+				srcArea.value = src;
 				runConvert();
 			}
 		}, _('载入当前发布频道表'));
+
+		/* Pre-fill the source pane with the live channel-table data
+		   (published playlist reversed back to multicast form) and run
+		   the conversion once so both panes show real data. */
+		if (String(st.m3uText || '').trim()) {
+			var initialSrc = reverseToMcastSource(st.m3uText);
+			if (initialSrc) {
+				srcArea.value = initialSrc;
+				runConvert();
+			}
+		}
 
 		return E('div', { 'class': 'cqitv-m3u-box' }, [
 			E('div', { 'class': 'cqitv-header', 'style': 'margin-bottom:2px;' }, [
