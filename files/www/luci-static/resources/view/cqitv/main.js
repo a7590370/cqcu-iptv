@@ -386,28 +386,38 @@ return view.extend({
 		var self = this;
 		var enabled = Boolean(st && st.enabled);
 
-		/* card 1: ITV dial */
-		var t1 = 'muted', b1 = _('未启用'), m1 = _('等待拨号'),
-		    d1 = _('重庆联通 ITV 专网 PPPoE 拨号与拓扑桥接');
-		if (enabled) {
-			if (st.dialUp) {
-				t1 = 'ok';
-				b1 = _('拨号在线');
-				m1 = st.ipaddr || 'pppoe-iptv';
-				d1 = _('ITV 专网已在线 · 接口运行 %s').format(fmtDuration(st.uptime));
-			} else {
-				t1 = 'warn';
-				b1 = _('正在拨号...');
-				m1 = 'pppoe-iptv · ' + (st.ipaddr || _('等待 IP'));
-				d1 = _('ITV 专网拨号尚未就绪，可稍后刷新或重启 ITV 口');
-			}
+	/* card 1: ITV dial */
+	var t1 = 'muted', b1 = _('未启用'), m1 = _('等待拨号'),
+	    d1 = _('重庆联通 ITV 专网 PPPoE 拨号与拓扑桥接');
+	if (enabled) {
+		if (st.uciMode === 'stb') {
+			t1 = st.stbLink ? 'ok' : 'warn';
+			b1 = _('已停止拨号');
+			m1 = st.stbLink ? _('机顶盒链路通 (LAN2)') : _('机顶盒链路断');
+			d1 = _('机顶盒直连模式：由机顶盒自行拨号，路由器不拨 ITV 专网');
+		} else if (st.dialUp) {
+			t1 = 'ok';
+			b1 = _('拨号在线');
+			m1 = st.ipaddr || 'pppoe-iptv';
+			d1 = _('ITV 专网已在线 · 接口运行 %s').format(fmtDuration(st.uptime));
+		} else {
+			t1 = 'warn';
+			b1 = _('正在拨号...');
+			m1 = 'pppoe-iptv · ' + (st.ipaddr || _('等待 IP'));
+			d1 = _('ITV 专网拨号尚未就绪，可稍后刷新或重启 ITV 口');
 		}
+	}
 
-		/* card 2: udpxy */
-		var t2 = 'muted', b2 = _('未启用'), m2 = 'udpxy',
-		    d2 = _('组播转 HTTP 单播 · IGMP 定期续订防断流');
-		if (enabled) {
-			if (st.udpxyOn) {
+	/* card 2: udpxy */
+	var t2 = 'muted', b2 = _('未启用'), m2 = 'udpxy',
+	    d2 = _('组播转 HTTP 单播 · IGMP 定期续订防断流');
+	if (enabled) {
+		if (st.uciMode === 'stb') {
+			t2 = 'muted';
+			b2 = _('已停用');
+			m2 = getOrigin(st.port);
+			d2 = _('机顶盒模式下 udpxy 停用（与机顶盒互斥）；切回单播模式后自动恢复');
+		} else if (st.udpxyOn) {
 				t2 = 'ok';
 				b2 = _('运行中 :%s').format(st.udpxyPort || st.port);
 				m2 = getOrigin(st.udpxyPort || st.port);
@@ -473,7 +483,11 @@ return view.extend({
 		var self = this;
 		var enabled = Boolean(st && st.enabled);
 		var modeZh = (st.uciMode === 'stb') ? _('机顶盒直连 (stb)') : _('udpxy 单播 (router)');
-		var main1 = enabled ? (st.ipaddr ? st.ipaddr : _('等待获取专网 IPv4...')) : _('服务已停用');
+		var main1 = enabled
+			? (st.uciMode === 'stb'
+				? _('已停止拨号（机顶盒自行拨号）')
+				: (st.ipaddr ? st.ipaddr : _('等待获取专网 IPv4...')))
+			: _('服务已停用');
 
 		var sub1 = [ E('div', {}, _('接口：%s · 运行时长：%s').format('pppoe-iptv', fmtDuration(st.uptime))) ];
 		if (st.iface && st.iface.up === false)
@@ -511,9 +525,9 @@ return view.extend({
 		return E('div', { 'class': 'cqitv-status-card' }, [
 			E('div', { 'class': 'cqitv-header' }, [
 				E('div', { 'class': 'cqitv-title-row' }, [
-					E('div', { 'class': 'cqitv-title' }, _('专网拨号实时状态')),
-					E('span', { 'class': 'cqitv-pill ' + (enabled ? (st.dialUp ? 'cqitv-pill-ok' : 'cqitv-pill-warn') : 'cqitv-pill-muted') },
-						enabled ? (st.dialUp ? _('拨号在线') : _('正在拨号...')) : _('未启用'))
+				E('div', { 'class': 'cqitv-title' }, _('专网拨号实时状态')),
+				E('span', { 'class': 'cqitv-pill ' + (enabled ? (st.uciMode === 'stb' ? 'cqitv-pill-muted' : (st.dialUp ? 'cqitv-pill-ok' : 'cqitv-pill-warn')) : 'cqitv-pill-muted') },
+					enabled ? (st.uciMode === 'stb' ? _('已停止拨号') : (st.dialUp ? _('拨号在线') : _('正在拨号...'))) : _('未启用'))
 				]),
 				E('div', { 'style': 'display:flex;gap:8px;flex-wrap:wrap;' }, btns)
 			]),
@@ -539,13 +553,15 @@ return view.extend({
 	renderUdpxyStatusCard: function(st) {
 		var self = this;
 		var enabled = Boolean(st && st.enabled);
+		var uStb = st.uciMode === 'stb';
 		var origin = getOrigin(st.udpxyPort || st.port || '4022');
 		return E('div', { 'class': 'cqitv-status-card' }, [
 			E('div', { 'class': 'cqitv-header' }, [
 				E('div', { 'class': 'cqitv-title-row' }, [
 					E('div', { 'class': 'cqitv-title' }, _('组播转单播实时状态 (udpxy)')),
-					E('span', { 'class': 'cqitv-pill ' + (st.udpxyOn ? 'cqitv-pill-ok' : (enabled ? 'cqitv-pill-warn' : 'cqitv-pill-muted')) },
-						st.udpxyOn ? _('运行中 · 端口 %s').format(st.udpxyPort || st.port) : (enabled ? _('未运行') : _('未启用')))
+					E('span', { 'class': 'cqitv-pill ' + (st.udpxyOn ? 'cqitv-pill-ok' : (enabled && !uStb ? 'cqitv-pill-warn' : 'cqitv-pill-muted')) },
+						st.udpxyOn ? _('运行中 · 端口 %s').format(st.udpxyPort || st.port)
+							: (enabled ? (uStb ? _('已停用（机顶盒模式）') : _('未运行')) : _('未启用')))
 				]),
 				E('div', { 'style': 'display:flex;gap:8px;flex-wrap:wrap;' }, [
 					E('a', { 'class': 'btn cbi-button cbi-button-action', 'href': origin + '/status', 'target': '_blank', 'rel': 'noopener noreferrer' }, _('打开 udpxy /status')),
@@ -568,7 +584,8 @@ return view.extend({
 				E('div', { 'class': 'cqitv-tile' }, [
 					E('div', { 'class': 'cqitv-tile-label' }, _('运行参数')),
 					E('div', { 'class': 'cqitv-tile-main' },
-						enabled ? (st.udpxyOn ? _('✔ 运行中') : _('✘ 未运行（等待拨号拉起）')) : _('服务已停用')),
+						enabled ? (st.udpxyOn ? _('✔ 运行中')
+							: (uStb ? _('已停用（机顶盒模式）') : _('✘ 未运行（等待拨号拉起）'))) : _('服务已停用')),
 					E('div', { 'class': 'cqitv-tile-sub' }, [
 						E('div', {}, _('最大客户端：%s · IGMPv%s').format(st.clients, uci.get('cqitv', 'main', 'igmp_version') || '2')),
 						E('div', {}, _('组播续订间隔：-%s 秒（IGMP 重新加组，防止组播表项老化断流）').format(st.mcRenew))
