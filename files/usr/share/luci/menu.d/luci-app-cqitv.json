@@ -1,0 +1,14 @@
+{
+	"admin/services/cqitv": {
+		"title": "CQCU IPTV",
+		"order": 60,
+		"action": {
+			"type": "view",
+			"path": "cqitv/main"
+		},
+		"depends": {
+			"acl": [ "luci-app-cqitv" ],
+			"uci": { "cqitv": true }
+		}
+	}
+}

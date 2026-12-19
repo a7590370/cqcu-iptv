@@ -52,7 +52,8 @@ fi
 
 # --- plugin files ---
 mkdir -p /etc/config /etc/init.d /etc/hotplug.d/iface /usr/share/cqitv /www /usr/bin
-mkdir -p /usr/lib/lua/luci/controller /usr/lib/lua/luci/model/cbi
+mkdir -p /www/luci-static/resources/view/cqitv /www/luci-static/resources/cqitv
+mkdir -p /usr/share/luci/menu.d /usr/share/rpcd/acl.d
 [ -f /etc/config/cqitv ] || cp "$FILES/etc/config/cqitv" /etc/config/cqitv
 
 # Config completeness: LuCI saves may drop options that aren't declared in CBI.
@@ -89,8 +90,15 @@ backup_then_copy() {
 backup_then_copy "$FILES/etc/init.d/cqitv" /etc/init.d/cqitv
 backup_then_copy "$FILES/etc/hotplug.d/iface/99-cqitv" /etc/hotplug.d/iface/99-cqitv
 backup_then_copy "$FILES/usr/bin/cqitv-mode" /usr/bin/cqitv-mode
-backup_then_copy "$FILES/usr/lib/lua/luci/controller/cqitv.lua" /usr/lib/lua/luci/controller/cqitv.lua
-backup_then_copy "$FILES/usr/lib/lua/luci/model/cbi/cqitv.lua" /usr/lib/lua/luci/model/cbi/cqitv.lua
+# LuCI frontend: modern client-side JS view + stylesheet + menu registration
+# (same relative paths in both the offline bundle and the source tree).
+backup_then_copy "$FILES/www/luci-static/resources/view/cqitv/main.js" /www/luci-static/resources/view/cqitv/main.js
+backup_then_copy "$FILES/www/luci-static/resources/cqitv/cqitv.css" /www/luci-static/resources/cqitv/cqitv.css
+backup_then_copy "$FILES/usr/share/luci/menu.d/luci-app-cqitv.json" /usr/share/luci/menu.d/luci-app-cqitv.json
+backup_then_copy "$FILES/usr/share/rpcd/acl.d/luci-app-cqitv.json" /usr/share/rpcd/acl.d/luci-app-cqitv.json
+# Remove the legacy Lua CBI/controller page when upgrading: on modern LuCI it
+# would register a duplicate menu entry next to the new menu.d registration.
+rm -f /usr/lib/lua/luci/controller/cqitv.lua /usr/lib/lua/luci/model/cbi/cqitv.lua
 # Only install the seed playlist on a fresh install. Never overwrite an
 # existing channel list — that would destroy the user's real 200+ channel table
 # on reinstall/firmware upgrade (a past bug). Keep theirs if present.
@@ -144,7 +152,7 @@ echo "=== Installed ==="
 echo "1) udpxy: $(command -v udpxy)"
 ps w | grep '[u]dpxy' | head -3
 echo "2) status: /usr/bin/cqitv-mode status"
-echo "3) LuCI:   Services -> ITV"
+echo "3) LuCI:   Services -> CQCU IPTV"
 echo ""
 echo "IMPORTANT: before first use, configure your ITV PPPoE dial-up in"
 echo "  /etc/config/network  (username/password/VLAN/MAC are NOT shipped here),"

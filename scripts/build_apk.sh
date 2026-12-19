@@ -63,8 +63,10 @@ copy files/etc/config/cqitv                    etc/config/cqitv
 copy files/etc/init.d/cqitv                    etc/init.d/cqitv
 copy files/etc/hotplug.d/iface/99-cqitv        etc/hotplug.d/iface/99-cqitv
 copy files/usr/bin/cqitv-mode                  usr/bin/cqitv-mode
-copy files/usr/lib/lua/luci/controller/cqitv.lua usr/lib/lua/luci/controller/cqitv.lua
-copy files/usr/lib/lua/luci/model/cbi/cqitv.lua  usr/lib/lua/luci/model/cbi/cqitv.lua
+copy files/www/luci-static/resources/view/cqitv/main.js www/luci-static/resources/view/cqitv/main.js
+copy files/www/luci-static/resources/cqitv/cqitv.css    www/luci-static/resources/cqitv/cqitv.css
+copy files/usr/share/luci/menu.d/luci-app-cqitv.json    usr/share/luci/menu.d/luci-app-cqitv.json
+copy files/usr/share/rpcd/acl.d/luci-app-cqitv.json     usr/share/rpcd/acl.d/luci-app-cqitv.json
 copy files/www/cqitv.m3u                       usr/share/cqitv/cqitv.m3u
 copy scripts/udpxy                             usr/bin/udpxy
 
@@ -73,10 +75,12 @@ chmod 755 "$BUILD/etc/init.d/cqitv" \
           "$BUILD/usr/bin/cqitv-mode" \
           "$BUILD/usr/bin/udpxy"
 
-# -- post-install: enable autostart and start the service -------------------
+# -- post-install: drop legacy LuCI files, enable autostart, start -----------
 # Written outside the payload so it is stored as package metadata, not a file.
 cat > "$BUILD/post-install" <<'EOF'
 #!/bin/sh
+rm -f /usr/lib/lua/luci/controller/cqitv.lua /usr/lib/lua/luci/model/cbi/cqitv.lua
+rm -rf /tmp/luci-* /tmp/luci-modulecache 2>/dev/null
 [ -x /etc/init.d/cqitv ] && /etc/init.d/cqitv enable >/dev/null 2>&1 || true
 /etc/init.d/cqitv restart >/dev/null 2>&1 || true
 EOF

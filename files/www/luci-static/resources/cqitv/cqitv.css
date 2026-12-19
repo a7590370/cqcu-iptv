@@ -1,0 +1,402 @@
+/* CQCU IPTV control center styles.
+   Design language follows the card-based ZTE IPTV page: CSS variables with
+   light/dark themes, rounded cards, status pills, tiles and mini tables. */
+
+.cqitv-wrap {
+	--cq-surface: #FFF;
+	--cq-surface-alt: #f8fafc;
+	--cq-surface-hover: #f1f5f9;
+	--cq-surface-active: #eff6ff;
+	--cq-input-bg: #FFF;
+	--cq-text: #0f172a;
+	--cq-text-muted: #475569;
+	--cq-border: #cbd5e1;
+	--cq-border-soft: #e2e8f0;
+	--cq-accent: #2563eb;
+	--cq-accent-border: #93c5fd;
+	--cq-step-bg: rgba(37, 99, 235, 0.14);
+	--cq-step-fg: #1d4ed8;
+	--cq-ok-bg: #ecfdf5;
+	--cq-ok-fg: #047857;
+	--cq-ok-border: #a7f3d0;
+	--cq-warn-bg: #fffbeb;
+	--cq-warn-fg: #b45309;
+	--cq-warn-border: #fde68a;
+	--cq-info-bg: #eff6ff;
+	--cq-info-fg: #1d4ed8;
+	--cq-info-border: #bfdbfe;
+	--cq-muted-bg: #f1f5f9;
+	--cq-muted-fg: #334155;
+	--cq-muted-border: #cbd5e1;
+	--cq-shadow: 0 1px 3px rgba(15, 23, 42, 0.06);
+	display: flex;
+	flex-direction: column;
+	gap: 14px;
+}
+
+:root[data-darkmode="true"] .cqitv-wrap,
+:root[data-argon-mode="dark"] .cqitv-wrap,
+body.dark .cqitv-wrap,
+.dark-mode .cqitv-wrap {
+	--cq-surface: #1e2430;
+	--cq-surface-alt: #252d3b;
+	--cq-surface-hover: #283548;
+	--cq-surface-active: #1d3254;
+	--cq-input-bg: #151b26;
+	--cq-text: #f1f5f9;
+	--cq-text-muted: #94a3b8;
+	--cq-border: #3b475c;
+	--cq-border-soft: #2e384b;
+	--cq-accent: #60a5fa;
+	--cq-accent-border: #60a5fa;
+	--cq-step-bg: rgba(96, 165, 250, 0.2);
+	--cq-step-fg: #93c5fd;
+	--cq-ok-bg: #133629;
+	--cq-ok-fg: #86efac;
+	--cq-ok-border: #226349;
+	--cq-warn-bg: #3b2a12;
+	--cq-warn-fg: #fcd34d;
+	--cq-warn-border: #78531a;
+	--cq-info-bg: #172e54;
+	--cq-info-fg: #93c5fd;
+	--cq-info-border: #2b528f;
+	--cq-muted-bg: #2b3445;
+	--cq-muted-fg: #cbd5e1;
+	--cq-muted-border: #475569;
+	--cq-shadow: 0 1px 3px rgba(0, 0, 0, 0.25);
+}
+
+.cqitv-wrap * {
+	box-sizing: border-box;
+}
+
+/* ---------- hero ---------- */
+.cqitv-hero {
+	display: flex;
+	justify-content: space-between;
+	align-items: center;
+	flex-wrap: wrap;
+	gap: 8px 14px;
+	border-radius: 12px;
+	border: 1px solid var(--cq-border);
+	background: var(--cq-surface);
+	color: var(--cq-text);
+	box-shadow: var(--cq-shadow);
+	padding: 13px 16px;
+}
+.cqitv-hero-title {
+	font-size: 17px;
+	font-weight: 700;
+	line-height: 1.3;
+	color: var(--cq-text);
+}
+.cqitv-hero-sub {
+	font-size: 12.5px;
+	line-height: 1.45;
+	color: var(--cq-text-muted);
+	max-width: 100%;
+	overflow-wrap: anywhere;
+}
+
+/* ---------- top nav cards ---------- */
+.cqitv-nav-grid {
+	display: grid;
+	grid-template-columns: repeat(3, minmax(0, 1fr));
+	gap: 12px;
+}
+.cqitv-wrap .cqitv-nav-card {
+	position: relative;
+	width: 100%;
+	min-width: 0;
+	height: auto !important;
+	min-height: 0;
+	max-height: none;
+	border-radius: 12px;
+	border: 1.5px solid var(--cq-border);
+	background: var(--cq-surface);
+	color: var(--cq-text);
+	box-shadow: var(--cq-shadow);
+	cursor: pointer;
+	user-select: none;
+	transition: border-color 0.16s ease, background-color 0.16s ease, box-shadow 0.16s ease;
+	display: flex;
+	flex-direction: column;
+	gap: 6px;
+	text-align: left;
+	line-height: 1.4;
+	white-space: normal;
+	overflow: hidden;
+	margin: 0;
+	padding: 14px 16px;
+}
+.cqitv-wrap .cqitv-nav-card:hover {
+	background: var(--cq-surface-hover);
+	border-color: var(--cq-accent-border);
+}
+.cqitv-wrap .cqitv-nav-card:focus-visible {
+	outline: 2px solid var(--cq-accent);
+	outline-offset: 2px;
+}
+.cqitv-wrap .cqitv-nav-card.is-active {
+	border-color: var(--cq-accent);
+	background: var(--cq-surface-active);
+	box-shadow: 0 0 0 1px var(--cq-accent-border), var(--cq-shadow);
+}
+.cqitv-nav-top {
+	display: flex;
+	justify-content: space-between;
+	align-items: center;
+	gap: 8px;
+}
+.cqitv-nav-title {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	font-size: 14.5px;
+	font-weight: 700;
+	color: var(--cq-text);
+}
+.cqitv-nav-step {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	min-width: 22px;
+	height: 22px;
+	padding: 0 7px;
+	border-radius: 999px;
+	background: var(--cq-step-bg);
+	color: var(--cq-step-fg);
+	font-size: 12px;
+	font-weight: 700;
+}
+.cqitv-nav-metric {
+	font-family: monospace;
+	font-size: 12.5px;
+	font-weight: 600;
+	color: var(--cq-text);
+	overflow-wrap: anywhere;
+}
+.cqitv-nav-desc {
+	font-size: 11.5px;
+	line-height: 1.45;
+	color: var(--cq-text-muted);
+	overflow-wrap: anywhere;
+}
+
+/* ---------- pills ---------- */
+.cqitv-pill {
+	display: inline-flex;
+	align-items: center;
+	gap: 5px;
+	flex-shrink: 0;
+	padding: 3px 10px;
+	border-radius: 999px;
+	border: 1px solid var(--cq-muted-border);
+	background: var(--cq-muted-bg);
+	color: var(--cq-muted-fg);
+	font-size: 11.5px;
+	font-weight: 600;
+	line-height: 1.4;
+	white-space: nowrap;
+}
+.cqitv-pill-ok {
+	border-color: var(--cq-ok-border);
+	background: var(--cq-ok-bg);
+	color: var(--cq-ok-fg);
+}
+.cqitv-pill-warn {
+	border-color: var(--cq-warn-border);
+	background: var(--cq-warn-bg);
+	color: var(--cq-warn-fg);
+}
+.cqitv-pill-info {
+	border-color: var(--cq-info-border);
+	background: var(--cq-info-bg);
+	color: var(--cq-info-fg);
+}
+.cqitv-pill-muted {
+	border-color: var(--cq-muted-border);
+	background: var(--cq-muted-bg);
+	color: var(--cq-muted-fg);
+}
+
+/* ---------- panels ---------- */
+.cqitv-panel {
+	display: none;
+	flex-direction: column;
+	gap: 14px;
+}
+.cqitv-panel.is-active {
+	display: flex;
+}
+
+/* ---------- status cards ---------- */
+.cqitv-status-card,
+.cqitv-m3u-box {
+	border-radius: 12px;
+	border: 1px solid var(--cq-border);
+	background: var(--cq-surface);
+	color: var(--cq-text);
+	box-shadow: var(--cq-shadow);
+	padding: 14px 16px;
+}
+.cqitv-header {
+	display: flex;
+	justify-content: space-between;
+	align-items: center;
+	flex-wrap: wrap;
+	gap: 8px 12px;
+	margin-bottom: 12px;
+}
+.cqitv-title-row {
+	display: flex;
+	align-items: center;
+	gap: 10px;
+	flex-wrap: wrap;
+	min-width: 0;
+}
+.cqitv-title {
+	font-size: 15px;
+	font-weight: 700;
+	color: var(--cq-text);
+}
+
+/* ---------- tiles ---------- */
+.cqitv-grid {
+	display: grid;
+	grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+	gap: 12px;
+}
+.cqitv-tile {
+	border-radius: 10px;
+	border: 1px solid var(--cq-border-soft);
+	background: var(--cq-surface-alt);
+	padding: 12px 14px;
+	min-width: 0;
+}
+.cqitv-tile-label {
+	font-size: 11.5px;
+	font-weight: 600;
+	color: var(--cq-text-muted);
+	margin-bottom: 5px;
+}
+.cqitv-tile-main {
+	font-size: 14.5px;
+	font-weight: 700;
+	color: var(--cq-text);
+	font-family: monospace;
+	overflow-wrap: anywhere;
+	margin-bottom: 5px;
+}
+.cqitv-tile-sub {
+	font-size: 11.5px;
+	line-height: 1.55;
+	color: var(--cq-text-muted);
+}
+.cqitv-tile-sub div {
+	overflow-wrap: anywhere;
+}
+
+.cqitv-status-lines {
+	margin-top: 12px;
+	border-radius: 10px;
+	border: 1px solid var(--cq-border-soft);
+	background: var(--cq-surface-alt);
+	padding: 8px 12px;
+	font-size: 12.5px;
+	line-height: 1.7;
+	color: var(--cq-text);
+	font-family: monospace;
+	overflow-wrap: anywhere;
+}
+
+/* ---------- mini table ---------- */
+.cqitv-mini-table {
+	width: 100%;
+	margin-top: 12px;
+	border-collapse: collapse;
+	border-radius: 10px;
+	overflow: hidden;
+	border: 1px solid var(--cq-border-soft);
+	font-size: 12.5px;
+}
+.cqitv-mini-table th {
+	background: var(--cq-surface-alt);
+	color: var(--cq-text-muted);
+	font-weight: 600;
+	text-align: left;
+	padding: 7px 10px;
+	border-bottom: 1px solid var(--cq-border-soft);
+}
+.cqitv-mini-table td {
+	padding: 6px 10px;
+	border-bottom: 1px solid var(--cq-border-soft);
+	color: var(--cq-text);
+}
+.cqitv-mini-table tr:last-child td {
+	border-bottom: none;
+}
+
+/* ---------- form map slot ---------- */
+.cqitv-map-slot {
+	border-radius: 12px;
+	border: 1px solid var(--cq-border);
+	background: var(--cq-surface);
+	box-shadow: var(--cq-shadow);
+	padding: 6px 16px 14px;
+}
+.cqitv-map-slot .cbi-section {
+	border: none;
+	box-shadow: none;
+	padding: 0;
+	margin: 0;
+}
+
+/* ---------- button row ---------- */
+.cqitv-button-row {
+	display: flex;
+	justify-content: flex-end;
+	gap: 8px;
+	flex-wrap: wrap;
+}
+
+/* ---------- m3u tool ---------- */
+.cqitv-m3u-textarea {
+	width: 100%;
+	min-height: 220px;
+	resize: vertical;
+	border-radius: 10px;
+	border: 1px solid var(--cq-border);
+	background: var(--cq-input-bg);
+	color: var(--cq-text);
+	font-family: monospace;
+	font-size: 12px;
+	line-height: 1.5;
+	padding: 10px 12px;
+}
+
+/* ---------- footer ---------- */
+.cqitv-footer {
+	font-size: 11.5px;
+	line-height: 1.5;
+	color: var(--cq-text-muted);
+	padding: 0 2px 4px;
+	overflow-wrap: anywhere;
+}
+
+/* ---------- responsive ---------- */
+@media (max-width: 720px) {
+	.cqitv-nav-grid {
+		grid-template-columns: 1fr;
+	}
+	.cqitv-header {
+		flex-direction: column;
+		align-items: stretch;
+	}
+	.cqitv-button-row {
+		justify-content: stretch;
+	}
+	.cqitv-button-row .btn {
+		flex: 1;
+	}
+}

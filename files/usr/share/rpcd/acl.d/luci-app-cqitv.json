@@ -1,0 +1,31 @@
+{
+	"luci-app-cqitv": {
+		"description": "Grant access to CQCU IPTV status and control",
+		"read": {
+			"uci": [ "cqitv", "network" ],
+			"ubus": {
+				"file": [ "read", "exec" ],
+				"network.interface": [ "dump" ]
+			},
+			"file": {
+				"/www/cqitv.m3u": [ "read" ],
+				"/proc/net/dev": [ "read" ],
+				"/usr/bin/cqitv-mode status": [ "exec" ],
+				"/usr/bin/cqitv-mode *": [ "exec" ],
+				"/etc/init.d/cqitv restart": [ "exec" ],
+				"/etc/init.d/cqitv restartitv": [ "exec" ],
+				"/etc/init.d/cqitv stop": [ "exec" ]
+			}
+		},
+		"write": {
+			"uci": [ "cqitv" ],
+			"ubus": {
+				"file": [ "exec" ]
+			},
+			"file": {
+				"/usr/bin/cqitv-mode *": [ "exec" ],
+				"/etc/init.d/cqitv *": [ "exec" ]
+			}
+		}
+	}
+}

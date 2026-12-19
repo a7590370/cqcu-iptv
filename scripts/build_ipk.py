@@ -45,11 +45,27 @@ FILES = [
     ("files/etc/init.d/cqitv",                    "etc/init.d/cqitv",                 0o755),
     ("files/etc/hotplug.d/iface/99-cqitv",        "etc/hotplug.d/iface/99-cqitv",     0o755),
     ("files/usr/bin/cqitv-mode",                  "usr/bin/cqitv-mode",               0o755),
-    ("files/usr/lib/lua/luci/controller/cqitv.lua", "usr/lib/lua/luci/controller/cqitv.lua", 0o644),
-    ("files/usr/lib/lua/luci/model/cbi/cqitv.lua",  "usr/lib/lua/luci/model/cbi/cqitv.lua", 0o644),
+    ("files/www/luci-static/resources/view/cqitv/main.js",
+                                                  "www/luci-static/resources/view/cqitv/main.js", 0o644),
+    ("files/www/luci-static/resources/cqitv/cqitv.css",
+                                                  "www/luci-static/resources/cqitv/cqitv.css",    0o644),
+    ("files/usr/share/luci/menu.d/luci-app-cqitv.json",
+                                                  "usr/share/luci/menu.d/luci-app-cqitv.json",    0o644),
+    ("files/usr/share/rpcd/acl.d/luci-app-cqitv.json",
+                                                  "usr/share/rpcd/acl.d/luci-app-cqitv.json",     0o644),
     ("files/www/cqitv.m3u",                       "usr/share/cqitv/cqitv.m3u",       0o644),
     ("scripts/udpxy",                             "usr/bin/udpxy",                    0o755),
 ]
+
+# postinst: drop the legacy Lua CBI page (would duplicate the menu on modern
+# LuCI), enable autostart and restart the service.
+POSTINST = """#!/bin/sh
+rm -f /usr/lib/lua/luci/controller/cqitv.lua /usr/lib/lua/luci/model/cbi/cqitv.lua
+rm -rf /tmp/luci-* /tmp/luci-modulecache 2>/dev/null
+[ -x /etc/init.d/cqitv ] && /etc/init.d/cqitv enable >/dev/null 2>&1 || true
+/etc/init.d/cqitv restart >/dev/null 2>&1 || true
+exit 0
+"""
 
 
 def make_tar_gz(entries):
@@ -72,7 +88,10 @@ def make_tar_gz(entries):
 
 
 def main():
-    control_tar = make_tar_gz([("control", CONTROL.encode("utf-8"), 0o644)])
+    control_tar = make_tar_gz([
+        ("control", CONTROL.encode("utf-8"), 0o644),
+        ("postinst", POSTINST.encode("utf-8"), 0o755),
+    ])
 
     data_entries = []
     skipped_udpxy = False

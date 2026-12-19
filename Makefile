@@ -36,17 +36,20 @@ define Package/cqitv/install
 	$(INSTALL_DIR) $(1)/etc/init.d
 	$(INSTALL_DIR) $(1)/etc/hotplug.d/iface
 	$(INSTALL_DIR) $(1)/usr/share/cqitv
+	$(INSTALL_DIR) $(1)/usr/share/luci/menu.d
+	$(INSTALL_DIR) $(1)/usr/share/rpcd/acl.d
 	$(INSTALL_DIR) $(1)/usr/bin
-	$(INSTALL_DIR) $(1)/usr/lib/lua/luci/controller
-	$(INSTALL_DIR) $(1)/usr/lib/lua/luci/model/cbi
-	$(INSTALL_DIR) $(1)/www
+	$(INSTALL_DIR) $(1)/www/luci-static/resources/view/cqitv
+	$(INSTALL_DIR) $(1)/www/luci-static/resources/cqitv
 	$(INSTALL_DATA) ./files/etc/config/cqitv $(1)/etc/config/cqitv
 	$(INSTALL_BIN) ./files/etc/init.d/cqitv $(1)/etc/init.d/cqitv
 	$(INSTALL_BIN) ./files/etc/hotplug.d/iface/99-cqitv $(1)/etc/hotplug.d/iface/99-cqitv
 	$(INSTALL_BIN) ./files/usr/bin/cqitv-mode $(1)/usr/bin/cqitv-mode
 	$(INSTALL_DATA) ./files/www/cqitv.m3u $(1)/usr/share/cqitv/cqitv.m3u
-	$(INSTALL_DATA) ./files/usr/lib/lua/luci/controller/cqitv.lua $(1)/usr/lib/lua/luci/controller/cqitv.lua
-	$(INSTALL_DATA) ./files/usr/lib/lua/luci/model/cbi/cqitv.lua $(1)/usr/lib/lua/luci/model/cbi/cqitv.lua
+	$(INSTALL_DATA) ./files/www/luci-static/resources/view/cqitv/main.js $(1)/www/luci-static/resources/view/cqitv/main.js
+	$(INSTALL_DATA) ./files/www/luci-static/resources/cqitv/cqitv.css $(1)/www/luci-static/resources/cqitv/cqitv.css
+	$(INSTALL_DATA) ./files/usr/share/luci/menu.d/luci-app-cqitv.json $(1)/usr/share/luci/menu.d/luci-app-cqitv.json
+	$(INSTALL_DATA) ./files/usr/share/rpcd/acl.d/luci-app-cqitv.json $(1)/usr/share/rpcd/acl.d/luci-app-cqitv.json
 endef
 
 $(eval $(call BuildPackage,cqitv))
