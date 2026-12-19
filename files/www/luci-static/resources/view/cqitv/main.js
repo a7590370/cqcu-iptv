@@ -1025,9 +1025,10 @@ return view.extend({
 		return Promise.all([
 			uci.load('cqitv'),
 			uci.load('network').catch(function() { return null; }),
+			uci.load('design').catch(function() { return null; }),
 			linuxDevs()
 		]).then(function(r) {
-			self.devices = r[2] || [];
+			self.devices = r[3] || [];
 			self.netdevs = uciNetdevs();
 			self.netifaces = uciIfaces();
 			return self.fetchStatus();
@@ -1049,6 +1050,14 @@ return view.extend({
 			]),
 			E('div', {}, '')  /* nav placeholder, filled below */
 		]);
+
+		/* luci-theme-design colour mode: "dark"/"light" (forced) sets
+		   data-cqtheme on the wrapper so cqitv.css can pick the matching
+		   palette; "normal" (follow system) needs no flag here because the
+		   stylesheet mirrors the theme's own prefers-color-scheme handling. */
+		var designMode = uci.get('design', '@global[0]', 'mode');
+		if (designMode === 'dark' || designMode === 'light')
+			wrap.setAttribute('data-cqtheme', designMode);
 
 		/* nav cards */
 		var navSlot = wrap.lastElementChild;

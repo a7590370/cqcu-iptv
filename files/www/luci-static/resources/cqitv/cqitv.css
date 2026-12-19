@@ -37,10 +37,23 @@
 	gap: 14px;
 }
 
+/* ---------- dark theme ----------
+   Activation paths (keep the variable list in sync across both blocks):
+   1) Legacy themes flag dark mode via root/body attributes or classes.
+   2) luci-theme-design "Force Dark" / "Force Light" (uci design.@global[0].mode):
+      main.js sets data-cqtheme="dark" / "light" on the wrapper after reading
+      the theme configuration; "dark" applies the palette below, "light" also
+      blocks the media query so a forced light theme never darkens the cards.
+   3) luci-theme-design "Follow System" (mode=normal): the theme itself reacts
+      to prefers-color-scheme via dark.css without setting any DOM flag, so we
+      mirror it with the media query below. It is scoped to the design/material
+      theme family through its .darkMask DOM marker, so light-only themes
+      (e.g. bootstrap) keep light cards even when the OS prefers dark. */
 :root[data-darkmode="true"] .cqitv-wrap,
 :root[data-argon-mode="dark"] .cqitv-wrap,
 body.dark .cqitv-wrap,
-.dark-mode .cqitv-wrap {
+.dark-mode .cqitv-wrap,
+.cqitv-wrap[data-cqtheme="dark"] {
 	--cq-surface: #1e2430;
 	--cq-surface-alt: #252d3b;
 	--cq-surface-hover: #283548;
@@ -67,6 +80,37 @@ body.dark .cqitv-wrap,
 	--cq-muted-fg: #cbd5e1;
 	--cq-muted-border: #475569;
 	--cq-shadow: 0 1px 3px rgba(0, 0, 0, 0.25);
+}
+
+@media (prefers-color-scheme: dark) {
+	body:has(.darkMask) .cqitv-wrap:not([data-cqtheme="light"]) {
+		--cq-surface: #1e2430;
+		--cq-surface-alt: #252d3b;
+		--cq-surface-hover: #283548;
+		--cq-surface-active: #1d3254;
+		--cq-input-bg: #151b26;
+		--cq-text: #f1f5f9;
+		--cq-text-muted: #94a3b8;
+		--cq-border: #3b475c;
+		--cq-border-soft: #2e384b;
+		--cq-accent: #60a5fa;
+		--cq-accent-border: #60a5fa;
+		--cq-step-bg: rgba(96, 165, 250, 0.2);
+		--cq-step-fg: #93c5fd;
+		--cq-ok-bg: #133629;
+		--cq-ok-fg: #86efac;
+		--cq-ok-border: #226349;
+		--cq-warn-bg: #3b2a12;
+		--cq-warn-fg: #fcd34d;
+		--cq-warn-border: #78531a;
+		--cq-info-bg: #172e54;
+		--cq-info-fg: #93c5fd;
+		--cq-info-border: #2b528f;
+		--cq-muted-bg: #2b3445;
+		--cq-muted-fg: #cbd5e1;
+		--cq-muted-border: #475569;
+		--cq-shadow: 0 1px 3px rgba(0, 0, 0, 0.25);
+	}
 }
 
 .cqitv-wrap * {

@@ -2,7 +2,7 @@
 	"luci-app-cqitv": {
 		"description": "Grant access to CQCU IPTV status and control",
 		"read": {
-			"uci": [ "cqitv", "network" ],
+			"uci": [ "cqitv", "network", "design" ],
 			"ubus": {
 				"file": [ "read", "exec" ],
 				"network.interface": [ "dump" ]
