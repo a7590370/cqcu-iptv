@@ -10,8 +10,11 @@
 
 /* CQCU IPTV control center (Chongqing Unicom).
    Layout and visual language follow the card-based design of the
-   ZTE IPTV page shipped with QWRT: hero header, three navigation
-   cards with live status pills, per-tab status tiles and form maps. */
+   ZTE IPTV page shipped with QWRT, and the m3u/txt playlist converter
+   was adapted from the luci-app-zte-iptv view of the ZWRT project
+   (https://github.com/fxfall/ZWRT, GPL-2.0). This file is therefore
+   provided under GPL-2.0; all other files of this repository remain
+   MIT-licensed. See README.md for details. */
 
 var CSS_ID = 'cqitv-css-v2';
 

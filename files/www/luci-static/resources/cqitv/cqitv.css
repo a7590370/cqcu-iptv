@@ -1,6 +1,9 @@
 /* CQCU IPTV control center styles.
-   Design language follows the card-based ZTE IPTV page: CSS variables with
-   light/dark themes, rounded cards, status pills, tiles and mini tables. */
+   Design language follows the card-based ZTE IPTV page of the ZWRT
+   project (https://github.com/fxfall/ZWRT, GPL-2.0): CSS variables with
+   light/dark themes, rounded cards, status pills, tiles and mini tables.
+   This file is provided under GPL-2.0; all other files of this
+   repository remain MIT-licensed. See README.md for details. */
 
 .cqitv-wrap {
 	--cq-surface: #FFF;

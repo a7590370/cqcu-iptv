@@ -150,7 +150,7 @@ python3 scripts/cqitv_reinstall.py --verify-only
 
 ### 2. 配插件（LuCI 或 UCI）
 
- LuCI：`服务 -> ITV`，图形界面改；或直接改 `/etc/config/cqitv`：
+ LuCI：`服务 -> CQCU IPTV`，图形界面改；或直接改 `/etc/config/cqitv`：
 
 ```bash
 config cqitv 'main'
@@ -243,7 +243,10 @@ cqcu-iptv/
     etc/init.d/cqitv             主服务（IGMPv2 / 桥 / MAC / udpxy）
     etc/hotplug.d/iface/99-cqitv ITV 口 ifup 时重启
     usr/bin/cqitv-mode           模式切换 + 状态 + watchdog
-    usr/lib/lua/luci/...         LuCI 页面（控制器 + CBI）
+    usr/share/luci/menu.d/...    LuCI 菜单注册（Services > CQCU IPTV）
+    usr/share/rpcd/acl.d/...     LuCI 界面的 ubus/uci 权限授权
+    www/luci-static/resources/view/cqitv/main.js   LuCI 页面（卡片式 JS 视图，GPL-2.0，见下方致谢）
+    www/luci-static/resources/cqitv/cqitv.css      界面样式（GPL-2.0，见下方致谢）
     www/cqitv.m3u                频道列表格式示例（仅作为 /usr/share 种子的来源）
   scripts/
     install.sh                   离线安装器（不含凭据）
@@ -295,8 +298,18 @@ python3 tools/parse_pcap.py scan.pcap                                        # �
 - 请遵守你与运营商的服务协议。滥用（大量并发、转售、分享给非家庭成员）可能导致限速或停机。
 - 插件运行在你的光猫一体机上；刷机、升级固件或改网络配置前请自行备份，配置丢失与设备风险由使用者自行承担。
 - 本项目**不含任何账号、密码、密钥、MAC 或频道地址**；所有参数需你从合法渠道自行获取并填写。
-- 代码按 MIT 协议「as is」提供，作者不对使用后果负责。
+- 代码按「MIT（原创部分）+ GPL-2.0（界面衍生部分）」提供，作者不对使用后果负责，详见下方 License。
+
+## 界面参考与致谢
+
+LuCI 界面的卡片式设计与 M3U/TXT 组播源转换工具，参考并部分改编自 [ZWRT](https://github.com/fxfall)（ImmortalWrt for ZTE PON 机型）项目的 `luci-app-zte-iptv` 插件（GPL-2.0）：
+
+- **设计语言**：hero 标题卡、三张带实时状态徽章的导航卡、状态磁贴、pill 徽章、亮暗双主题 CSS 变量
+- **转换逻辑**：`convertSingleStreamUrl` / `convertPlaylistBatch`（组播 rtp/udp → HTTP 单播、FCC 补充、rtsp 回看转换）改编自其视图代码
+
+对应文件（`files/www/luci-static/resources/view/cqitv/main.js`、`files/www/luci-static/resources/cqitv/cqitv.css`）按 **GPL-2.0** 提供；本项目其余文件为原创，按 MIT 提供。感谢 ZWRT 作者 [fxfall](https://github.com/fxfall) 的工作。
 
 ## License
 
-MIT — 见 [LICENSE](LICENSE)。
+- 原创部分：MIT — 见 [LICENSE](LICENSE)。
+- 界面文件（`files/www/luci-static/resources/` 下的 `main.js` 与 `cqitv.css`）：**GPL-2.0**（含改编自 ZWRT `luci-app-zte-iptv` 的设计与代码，见上方致谢）。
